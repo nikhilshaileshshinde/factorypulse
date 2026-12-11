@@ -10,7 +10,8 @@
 
 ## Features
 
-- Live status for 8 machines on 2 lines, updated every second (in progress)
+- Live machine cards for 8 machines on 2 lines (state, speed, output, reject %, 60-second speed sparkline), filterable by line
+- Status timeline: what each machine did over the last 60 minutes
 - Seeded, deterministic machine simulator running in a Web Worker
 - Coming next: OEE per shift, anomaly alerts, roles, WebSocket push, MCP server
 
@@ -29,7 +30,7 @@ flowchart LR
 
 ## Tech stack
 
-- React 19, TypeScript (strict), Vite
+- React 19, TypeScript (strict), Vite, Zustand
 - Node.js, npm workspaces
 - ESLint, Vitest, GitHub Actions
 
