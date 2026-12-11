@@ -1,0 +1,62 @@
+:root {
+  font-family: system-ui, "Segoe UI", Roboto, sans-serif;
+  color-scheme: light dark;
+  --muted: #6b7280;
+  --border: rgba(127, 127, 127, 0.25);
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 2rem 1rem;
+}
+
+h1 {
+  margin: 0;
+}
+
+.subtitle {
+  color: var(--muted);
+  margin-top: 0.25rem;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+th,
+td {
+  text-align: left;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.num {
+  text-align: right;
+}
+
+.id {
+  color: var(--muted);
+  font-family: ui-monospace, Consolas, monospace;
+}
+
+/* State badges carry text as well as colour, so they are readable without colour. */
+.state {
+  display: inline-block;
+  min-width: 5.5rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: center;
+}
+.state-running { background: #dcfce7; color: #166534; }
+.state-idle { background: #fef9c3; color: #854d0e; }
+.state-setup { background: #dbeafe; color: #1e40af; }
+.state-down { background: #fee2e2; color: #991b1b; }

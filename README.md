@@ -1,10 +1,8 @@
-# Project name
+# FactoryPulse
 
-[![CI](https://github.com/nikhilshaileshshinde/repo-template/actions/workflows/ci.yml/badge.svg)](https://github.com/nikhilshaileshshinde/repo-template/actions/workflows/ci.yml)
+[![CI](https://github.com/nikhilshaileshshinde/factorypulse/actions/workflows/ci.yml/badge.svg)](https://github.com/nikhilshaileshshinde/factorypulse/actions/workflows/ci.yml)
 
-> One-line pitch: what it does and for whom.
-
-<!-- After "Use this template": replace "repo-template" in the badge URLs above with the new repo name. -->
+> Full stack production monitoring for a (synthetic) factory: live machine telemetry, OEE per shift, anomaly alerts with role-based acknowledgement, and an MCP server so Claude can answer questions about the plant.
 
 ## Demo
 
@@ -12,9 +10,9 @@
 
 ## Features
 
-- Feature 1
-- Feature 2
-- Feature 3
+- Live status for 8 machines on 2 lines, updated every second (in progress)
+- Seeded, deterministic machine simulator running in a Web Worker
+- Coming next: OEE per shift, anomaly alerts, roles, WebSocket push, MCP server
 
 ## Architecture
 
@@ -31,16 +29,15 @@ flowchart LR
 
 ## Tech stack
 
-- TypeScript (strict), Node.js
-- ESLint, Vitest
-- GitHub Actions
+- React 19, TypeScript (strict), Vite
+- Node.js, npm workspaces
+- ESLint, Vitest, GitHub Actions
 
 ## Run locally
 
 ```bash
-cp .env.example .env
 npm install
-npm test
+npm run dev:web   # http://localhost:5173
 ```
 
 ## Testing

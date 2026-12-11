@@ -1,22 +1,28 @@
 {
-  "name": "repo-template",
+  "name": "factorypulse",
   "version": "0.1.0",
   "private": true,
-  "description": "Starter template for every project: TypeScript strict, ESLint, Vitest and CI from the first commit.",
+  "description": "Full stack production monitoring for a synthetic factory: live machine telemetry, OEE, alerts and an MCP server.",
   "license": "MIT",
   "type": "module",
   "engines": {
     "node": ">=26"
   },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
+    "dev:web": "npm run dev -w apps/web",
+    "build": "npm run build --workspaces --if-present",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "test:watch": "vitest"
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "eslint": "^10.16.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.75.0",
     "vitest": "^5.1.2"

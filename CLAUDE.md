@@ -2,22 +2,18 @@
 
 ## What this project is
 
-<!-- Replace: one paragraph on what the project does and for whom. -->
-Starter template. Every new project is created from this repo with "Use this template".
-
-## After "Use this template" (delete this section once done)
-
-- [ ] Rename `name` and `description` in `package.json`
-- [ ] Replace `repo-template` in the CI badge URLs in `README.md`
-- [ ] Rewrite "What this project is" and "Project structure" below
-- [ ] Delete `src/sum.ts` and `src/sum.test.ts` once real code and tests exist
-- [ ] Python project: swap ESLint + Vitest for ruff + pytest in `ci.yml`, and update the commands below
+FactoryPulse: full stack production monitoring for a synthetic factory. Machines stream telemetry; the app shows live status and OEE per shift, raises alerts on anomalies, and lets supervisors acknowledge them. Three roles (operator, supervisor, admin). An MCP server lets Claude answer questions about the plant. All plant, line and machine names are synthetic.
 
 ## Project structure
 
-<!-- Replace with the real layout, e.g. apps/web, apps/api, packages/shared. -->
-- `src/`: source code, with tests next to it
-- `.github/workflows/ci.yml`: lint, type check and tests on every push to main and every PR
+npm workspaces monorepo:
+
+- `apps/web/`: React + TypeScript + Vite dashboard
+  - `src/sim/`: pure, seeded machine simulator (`simulator.ts`, `random.ts`, `types.ts`) and the Web Worker that runs it. Moves to `packages/shared` on 12 Dec.
+- `apps/api/` (from 12 Dec): Fastify API, Prisma, PostgreSQL
+- `apps/mcp/` (18 Dec): read-only MCP server
+- `packages/shared/` (from 12 Dec): types and simulator shared by web and API
+- `.github/workflows/ci.yml`: lint, type check, tests and build on every push to main and every PR
 
 ## Commands
 
@@ -25,13 +21,16 @@ Starter template. Every new project is created from this repo with "Use this tem
 - Install: `npm install`
 - Lint: `npm run lint`
 - Type check: `npm run typecheck`
-- Test: `npm test` (watch mode: `npm run test:watch`)
+- Test: `npm test` (watch mode: `npm run test:watch -w apps/web`)
+- Run the web app: `npm run dev:web`
+- Build: `npm run build`
 
 Run lint, typecheck and tests before saying a change is done.
 
 ## Coding conventions
 
 - TypeScript in strict mode. No `any` unless there is a comment explaining why.
+- The simulator must stay pure: no `Math.random()` or `Date.now()` inside it. Randomness comes in as a seeded `rand` function.
 - Small, pure functions where possible. Keep side effects (I/O, network, randomness, time) at the edges.
 - Tests live next to the code: `foo.ts` and `foo.test.ts` in the same folder.
 - Clear names over comments. Comment the "why", not the "what".
