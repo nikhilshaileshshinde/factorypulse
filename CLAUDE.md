@@ -10,6 +10,9 @@ npm workspaces monorepo:
 
 - `apps/web/`: React + TypeScript + Vite dashboard
   - `src/sim/`: pure, seeded machine simulator (`simulator.ts`, `random.ts`, `types.ts`) and the Web Worker that runs it. Moves to `packages/shared` on 12 Dec.
+  - `src/store/machines.ts`: Zustand store (`latest`, capped `history`, one `applyBatch` per tick)
+  - `src/components/`: `MachineGrid` (line filter), `MachineCard` (per-machine selector + `memo`), `StatusTimeline`, `Sparkline`, `StatusBadge`
+  - `src/timeline/toSegments.ts`: run-length encoding of history into state segments
 - `apps/api/` (from 12 Dec): Fastify API, Prisma, PostgreSQL
 - `apps/mcp/` (18 Dec): read-only MCP server
 - `packages/shared/` (from 12 Dec): types and simulator shared by web and API
