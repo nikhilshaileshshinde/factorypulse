@@ -1,6 +1,5 @@
 import { useState } from "react";
-import type { Machine } from "../sim/types";
-import { MACHINE_STATES } from "../sim/types";
+import { MACHINE_STATES, type Machine } from "@factorypulse/shared";
 import { MachineCard } from "./MachineCard";
 import { StatusBadge } from "./StatusBadge";
 import { StatusTimeline } from "./StatusTimeline";

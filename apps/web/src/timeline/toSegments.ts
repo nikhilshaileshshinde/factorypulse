@@ -1,4 +1,4 @@
-import type { MachineState, Telemetry } from "../sim/types";
+import type { MachineState, Telemetry } from "@factorypulse/shared";
 
 export interface Segment {
   state: MachineState;

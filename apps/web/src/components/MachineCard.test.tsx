@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { Machine, Telemetry } from "../sim/types";
+import type { Machine, Telemetry } from "@factorypulse/shared";
 import { useMachines } from "../store/machines";
 import { MachineCard, rejectPct } from "./MachineCard";
 

@@ -1,9 +1,7 @@
-// Runs the simulator off the UI thread. Every second it ticks all machines and posts ONE batch,
+// Runs the shared simulator (packages/shared) off the UI thread. Every second it ticks all machines and posts ONE batch,
 // so the UI does one update per tick instead of one per machine.
 
-import { mulberry32 } from "./random";
-import { createMachines, initialTelemetry, tick, TICK_MS } from "./simulator";
-import type { Telemetry } from "./types";
+import { createMachines, initialTelemetry, mulberry32, tick, TICK_MS, type Telemetry } from "@factorypulse/shared";
 
 const SEED = 42;
 

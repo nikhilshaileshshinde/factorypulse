@@ -1,4 +1,4 @@
-// Moves to packages/shared on 12 Dec so the API and simulator share the same types.
+// Shared by the web app, the API and (later) the MCP server, so all three use identical types.
 
 export type MachineState = "RUNNING" | "IDLE" | "SETUP" | "DOWN";
 

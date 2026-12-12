@@ -1,7 +1,6 @@
 import { useEffect } from "react";
 import { MachineGrid } from "./components/MachineGrid";
-import { createMachines } from "./sim/simulator";
-import type { Telemetry } from "./sim/types";
+import { createMachines, type Telemetry } from "@factorypulse/shared";
 import { useMachines } from "./store/machines";
 
 const machines = createMachines();

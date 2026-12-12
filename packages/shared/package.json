@@ -1,0 +1,14 @@
+{
+  "name": "@factorypulse/shared",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Types and the seeded machine simulator, shared by the web app, the API and the MCP server.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  }
+}

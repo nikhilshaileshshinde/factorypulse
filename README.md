@@ -31,7 +31,8 @@ flowchart LR
 ## Tech stack
 
 - React 19, TypeScript (strict), Vite, Zustand, Tailwind CSS v4
-- Node.js, npm workspaces
+- Node.js, npm workspaces (`apps/web`, `apps/api`, `packages/shared`)
+- PostgreSQL 17 (Docker Compose for local development)
 - ESLint, Vitest, GitHub Actions
 
 ## Run locally
@@ -39,6 +40,8 @@ flowchart LR
 ```bash
 npm install
 npm run dev:web   # http://localhost:5173
+npm run dev:api   # API (placeholder until Fastify lands)
+npm run db:up     # PostgreSQL 17 in Docker on localhost:5432 (needs Docker)
 ```
 
 ## Testing

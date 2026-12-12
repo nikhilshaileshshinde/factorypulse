@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import type { Telemetry } from "../sim/types";
+import type { Telemetry } from "@factorypulse/shared";
 import { appendCapped, HISTORY_LIMIT, useMachines } from "./machines";
 
 function reading(machineId: string, ts: number): Telemetry {

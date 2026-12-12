@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { mulberry32 } from "./random";
-import { createMachines, initialTelemetry, nextState, tick } from "./simulator";
-import { MACHINE_STATES, type Machine, type Telemetry } from "./types";
+import { mulberry32 } from "./random.ts";
+import { createMachines, initialTelemetry, nextState, tick } from "./simulator.ts";
+import { MACHINE_STATES, type Machine, type Telemetry } from "./types.ts";
 
 const START = Date.UTC(2026, 11, 11, 6, 0, 0);
 
