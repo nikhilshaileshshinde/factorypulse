@@ -23,7 +23,7 @@ interface SparklineProps {
 
 export function Sparkline({ values, max, width = 160, height = 32, label }: SparklineProps) {
   return (
-    <svg className="sparkline" width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label}>
+    <svg className="block w-full text-setup" width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label}>
       <polyline points={sparklinePoints(values, width, height, max)} fill="none" stroke="currentColor" strokeWidth="1.5" />
     </svg>
   );

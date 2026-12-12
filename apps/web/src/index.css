@@ -1,172 +1,20 @@
-:root {
-  font-family: system-ui, "Segoe UI", Roboto, sans-serif;
-  color-scheme: light dark;
-  --muted: #6b7280;
-  --border: rgba(127, 127, 127, 0.25);
-  --surface: rgba(127, 127, 127, 0.06);
-  --running: #22c55e;
-  --idle: #eab308;
-  --setup: #3b82f6;
-  --down: #ef4444;
+@import "tailwindcss";
+
+/* Machine-state colours as theme tokens, so classes like bg-running / bg-down exist
+   and the timeline, sparkline and any future chart share one palette. */
+@theme {
+  --color-running: #22c55e;
+  --color-idle: #eab308;
+  --color-setup: #3b82f6;
+  --color-down: #ef4444;
 }
 
-body {
-  margin: 0;
-}
+@layer base {
+  :root {
+    color-scheme: light dark;
+  }
 
-main {
-  max-width: 1320px;
-  margin: 0 auto;
-  padding: 2rem 1rem;
+  body {
+    @apply bg-white text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100;
+  }
 }
-
-h1 {
-  margin: 0;
-}
-
-h2 {
-  font-size: 1rem;
-  margin: 0 0 0.5rem;
-}
-
-.muted {
-  color: var(--muted);
-  font-size: 0.85rem;
-}
-
-.page-head p {
-  margin: 0.25rem 0 1rem;
-}
-
-/* Line filter */
-.toolbar {
-  display: flex;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
-}
-.toolbar button {
-  font: inherit;
-  padding: 0.35rem 0.9rem;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-}
-.toolbar button[aria-pressed="true"] {
-  background: CanvasText;
-  color: Canvas;
-}
-
-/* Machine cards */
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 1rem;
-}
-
-.card {
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 1rem;
-  background: var(--surface);
-}
-
-.card-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 0.5rem;
-}
-
-.card-name {
-  font-weight: 600;
-}
-
-.stats {
-  display: grid;
-  /* Speed gets the widest column: it has the longest value ("121.1 u/min"). */
-  grid-template-columns: 1.6fr 1fr 1fr 1fr;
-  gap: 0.5rem;
-  margin: 0.75rem 0;
-  font-variant-numeric: tabular-nums;
-}
-.stats dt {
-  color: var(--muted);
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-.stats dd {
-  margin: 0;
-  font-weight: 600;
-  white-space: nowrap; /* keep "121.1 u/min" on one line */
-}
-.stats small {
-  font-weight: 400;
-  color: var(--muted);
-}
-
-.sparkline {
-  display: block;
-  width: 100%;
-  color: var(--setup);
-}
-
-/* State badges carry text as well as colour, so they are readable without colour. */
-.state {
-  display: inline-block;
-  min-width: 5.5rem;
-  padding: 0.1rem 0.5rem;
-  border-radius: 999px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  text-align: center;
-}
-.state-running { background: #dcfce7; color: #166534; }
-.state-idle { background: #fef9c3; color: #854d0e; }
-.state-setup { background: #dbeafe; color: #1e40af; }
-.state-down { background: #fee2e2; color: #991b1b; }
-
-/* Status timeline */
-.timeline {
-  margin-top: 2rem;
-}
-
-.legend {
-  display: flex;
-  gap: 0.5rem;
-  margin-bottom: 0.75rem;
-}
-
-.timeline-row {
-  display: grid;
-  grid-template-columns: 3.5rem 1fr;
-  align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 0.35rem;
-}
-
-.timeline-label {
-  font-family: ui-monospace, Consolas, monospace;
-  font-size: 0.8rem;
-  color: var(--muted);
-}
-
-.timeline-track {
-  position: relative;
-  height: 18px;
-  border-radius: 4px;
-  background: var(--surface);
-  overflow: hidden;
-}
-
-.seg {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-}
-.seg-running { background: var(--running); }
-.seg-idle { background: var(--idle); }
-.seg-setup { background: var(--setup); }
-.seg-down { background: var(--down); }

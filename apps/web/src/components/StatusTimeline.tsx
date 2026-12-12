@@ -2,10 +2,11 @@ import { memo, useMemo } from "react";
 import type { Machine } from "../sim/types";
 import { useMachines } from "../store/machines";
 import { toSegments } from "../timeline/toSegments";
+import { STATE_STYLES } from "./stateStyles";
 
 const WINDOW_MS = 60 * 60 * 1000; // last 60 minutes
 
-/** One row: what this machine did over the last hour, as coloured blocks. */
+/** One row: what this machine did over the last hour, as coloured blocks. "Now" is the right edge. */
 export const StatusTimeline = memo(function StatusTimeline({ machine }: { machine: Machine }) {
   const history = useMachines((s) => s.history[machine.id]);
   const segments = useMemo(() => toSegments(history ?? []), [history]);
@@ -16,9 +17,13 @@ export const StatusTimeline = memo(function StatusTimeline({ machine }: { machin
   const pct = (ms: number) => ((ms - windowStart) / WINDOW_MS) * 100;
 
   return (
-    <div className="timeline-row">
-      <span className="timeline-label">{machine.id}</span>
-      <div className="timeline-track" role="img" aria-label={`${machine.name}: ${segments.length} state changes in the last hour`}>
+    <div className="mb-1.5 grid grid-cols-[3.5rem_1fr] items-center gap-2">
+      <span className="font-mono text-xs text-zinc-500">{machine.id}</span>
+      <div
+        className="relative h-4.5 overflow-hidden rounded bg-zinc-500/10"
+        role="img"
+        aria-label={`${machine.name}: ${segments.length} state changes in the last hour`}
+      >
         {segments
           .filter((seg) => seg.end > windowStart)
           .map((seg) => {
@@ -26,7 +31,8 @@ export const StatusTimeline = memo(function StatusTimeline({ machine }: { machin
             return (
               <div
                 key={seg.start}
-                className={`seg seg-${seg.state.toLowerCase()}`}
+                className={`absolute inset-y-0 ${STATE_STYLES[seg.state].bar}`}
+                // Position and width depend on live data, so they stay inline styles.
                 style={{ left: `${left}%`, width: `${pct(seg.end) - left}%` }}
                 title={`${seg.state} · ${Math.round((seg.end - seg.start) / 1000)} s`}
               />

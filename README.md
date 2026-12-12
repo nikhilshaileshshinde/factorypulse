@@ -30,7 +30,7 @@ flowchart LR
 
 ## Tech stack
 
-- React 19, TypeScript (strict), Vite, Zustand
+- React 19, TypeScript (strict), Vite, Zustand, Tailwind CSS v4
 - Node.js, npm workspaces
 - ESLint, Vitest, GitHub Actions
 
