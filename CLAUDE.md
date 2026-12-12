@@ -34,6 +34,7 @@ Run lint, typecheck and tests before saying a change is done.
 
 - TypeScript in strict mode. No `any` unless there is a comment explaining why.
 - The simulator must stay pure: no `Math.random()` or `Date.now()` inside it. Randomness comes in as a seeded `rand` function.
+- Styling: Tailwind CSS v4 utility classes in the components. Write full class names (never build them like `bg-${x}`: Tailwind cannot see those). Machine-state colours live in `components/stateStyles.ts` and as `@theme` tokens in `index.css`.
 - Small, pure functions where possible. Keep side effects (I/O, network, randomness, time) at the edges.
 - Tests live next to the code: `foo.ts` and `foo.test.ts` in the same folder.
 - Clear names over comments. Comment the "why", not the "what".

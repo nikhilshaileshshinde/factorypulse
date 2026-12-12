@@ -16,10 +16,10 @@ export default function App() {
   }, []);
 
   return (
-    <main>
-      <header className="page-head">
-        <h1>FactoryPulse</h1>
-        <p className="muted">Synthetic plant · 8 machines on 2 lines · live, 1 reading per second</p>
+    <main className="mx-auto max-w-330 px-4 py-8">
+      <header className="mb-4">
+        <h1 className="text-3xl font-bold">FactoryPulse</h1>
+        <p className="mt-1 text-sm text-zinc-500">Synthetic plant · 8 machines on 2 lines · live, 1 reading per second</p>
       </header>
       <MachineGrid machines={machines} />
     </main>
