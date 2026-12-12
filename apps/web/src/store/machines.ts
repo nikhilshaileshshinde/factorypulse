@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { Telemetry } from "../sim/types";
+import type { Telemetry } from "@factorypulse/shared";
 
 /** One hour of 1-second readings per machine. Older readings are dropped so memory stays flat. */
 export const HISTORY_LIMIT = 3600;

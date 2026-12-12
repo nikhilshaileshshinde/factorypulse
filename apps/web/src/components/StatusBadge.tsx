@@ -1,4 +1,4 @@
-import type { MachineState } from "../sim/types";
+import type { MachineState } from "@factorypulse/shared";
 import { STATE_STYLES } from "./stateStyles";
 
 /** Colour AND text, so the state is readable without colour (colour-blind users, greyscale prints). */

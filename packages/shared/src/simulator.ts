@@ -1,8 +1,8 @@
 // Pure simulator: no Math.random, no Date.now, no I/O. All randomness comes in through `rand`,
-// so the same seed gives the same run. This file moves to the server on 13 Dec unchanged.
+// so the same seed gives the same run. The same code runs in the browser (Web Worker) and on the server.
 
-import type { Rand } from "./random";
-import type { Machine, MachineState, Telemetry } from "./types";
+import type { Rand } from "./random.ts";
+import type { Machine, MachineState, Telemetry } from "./types.ts";
 
 /** Probability of moving to each next state, per 1-second tick. Each row sums to 1. */
 const TRANSITIONS: Record<MachineState, ReadonlyArray<readonly [MachineState, number]>> = {

@@ -1,5 +1,5 @@
 import { memo, useMemo } from "react";
-import type { Machine } from "../sim/types";
+import type { Machine } from "@factorypulse/shared";
 import { useMachines } from "../store/machines";
 import { toSegments } from "../timeline/toSegments";
 import { STATE_STYLES } from "./stateStyles";

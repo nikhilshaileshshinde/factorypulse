@@ -1,4 +1,4 @@
-import type { MachineState } from "../sim/types";
+import type { MachineState } from "@factorypulse/shared";
 
 /**
  * Full class names written out on purpose: Tailwind finds the classes to generate by

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { MachineState, Telemetry } from "../sim/types";
+import type { MachineState, Telemetry } from "@factorypulse/shared";
 import { toSegments } from "./toSegments";
 
 /** Build one reading per second from a list of states, starting at ts = 0. */

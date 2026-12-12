@@ -9,13 +9,14 @@ FactoryPulse: full stack production monitoring for a synthetic factory. Machines
 npm workspaces monorepo:
 
 - `apps/web/`: React + TypeScript + Vite dashboard
-  - `src/sim/`: pure, seeded machine simulator (`simulator.ts`, `random.ts`, `types.ts`) and the Web Worker that runs it. Moves to `packages/shared` on 12 Dec.
+  - `src/sim/simulator.worker.ts`: Web Worker that runs the shared simulator off the main thread
   - `src/store/machines.ts`: Zustand store (`latest`, capped `history`, one `applyBatch` per tick)
   - `src/components/`: `MachineGrid` (line filter), `MachineCard` (per-machine selector + `memo`), `StatusTimeline`, `Sparkline`, `StatusBadge`
   - `src/timeline/toSegments.ts`: run-length encoding of history into state segments
-- `apps/api/` (from 12 Dec): Fastify API, Prisma, PostgreSQL
+- `apps/api/`: Node API (placeholder `src/index.ts` today; Fastify and Prisma from 13 Dec). Runs `.ts` directly with Node type stripping, so relative imports use `.ts` extensions and only erasable syntax (no `enum`, no `namespace`)
 - `apps/mcp/` (18 Dec): read-only MCP server
-- `packages/shared/` (from 12 Dec): types and simulator shared by web and API
+- `packages/shared/` (`@factorypulse/shared`): types and the pure, seeded simulator (`types.ts`, `random.ts`, `simulator.ts`), shared by web and API. Exports TypeScript source directly (no build step)
+- `compose.yaml`: local PostgreSQL 17 for development
 - `.github/workflows/ci.yml`: lint, type check, tests and build on every push to main and every PR
 
 ## Commands
@@ -24,8 +25,10 @@ npm workspaces monorepo:
 - Install: `npm install`
 - Lint: `npm run lint`
 - Type check: `npm run typecheck`
-- Test: `npm test` (watch mode: `npm run test:watch -w apps/web`)
+- Test: `npm test` (watch mode: `npm run test:watch -w apps/web`; one package: `npm test -w packages/shared`)
 - Run the web app: `npm run dev:web`
+- Run the API: `npm run dev:api`
+- Local database (needs Docker): `npm run db:up` / `npm run db:down`
 - Build: `npm run build`
 
 Run lint, typecheck and tests before saying a change is done.

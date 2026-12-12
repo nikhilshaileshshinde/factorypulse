@@ -1,5 +1,5 @@
 import { memo, useMemo, type ReactNode } from "react";
-import type { Machine, Telemetry } from "../sim/types";
+import type { Machine, Telemetry } from "@factorypulse/shared";
 import { useMachines } from "../store/machines";
 import { Sparkline } from "./Sparkline";
 import { StatusBadge } from "./StatusBadge";
