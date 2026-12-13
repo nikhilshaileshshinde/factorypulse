@@ -1,0 +1,211 @@
+// FactoryPulse data model. Tables and columns are snake_case in Postgres (via @@map / @map) so the raw SQL
+// for OEE reads naturally without quoted identifiers; the Prisma client still uses camelCase.
+
+generator client {
+  provider               = "prisma-client"
+  output                 = "../src/generated/prisma"
+  // ESM with .ts import extensions, so Node 26 can run the generated client directly (type stripping).
+  moduleFormat           = "esm"
+  importFileExtension    = "ts"
+  generatedFileExtension = "ts"
+  runtime                = "nodejs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------- Enums ----------
+
+enum Role {
+  ADMIN
+  SUPERVISOR
+  OPERATOR
+}
+
+/// Same values as MachineState in @factorypulse/shared.
+enum MachineState {
+  RUNNING
+  IDLE
+  SETUP
+  DOWN
+}
+
+enum AlertKind {
+  SPEED_ANOMALY
+  REJECT_ANOMALY
+}
+
+enum AlertStatus {
+  OPEN
+  ACKNOWLEDGED
+}
+
+enum DowntimeReason {
+  MECHANICAL
+  ELECTRICAL
+  MATERIAL_SHORTAGE
+  CHANGEOVER
+  QUALITY_CHECK
+  NO_OPERATOR
+  OTHER
+}
+
+// ---------- People and access ----------
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  role         Role
+  /// Operators only see their own line. Null for supervisors and admins (all lines).
+  lineId       String?  @map("line_id")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  line          Line?          @relation(fields: [lineId], references: [id])
+  refreshTokens RefreshToken[]
+  ackedAlerts   Alert[]
+  auditLogs     AuditLog[]
+
+  @@map("users")
+}
+
+/// One row per issued refresh token. Only the hash is stored, so a database leak does not leak usable tokens.
+/// Tokens rotate on every refresh; all tokens from one login share a familyId, so reuse of an old token
+/// can revoke the whole family.
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  familyId  String    @map("family_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("refresh_tokens")
+}
+
+/// Append-only record of who did what (acknowledging alerts, logging downtime reasons, admin changes).
+model AuditLog {
+  id       BigInt   @id @default(autoincrement())
+  userId   String   @map("user_id") @db.Uuid
+  action   String
+  entity   String
+  entityId String   @map("entity_id")
+  ts       DateTime @default(now()) @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([ts])
+  @@map("audit_log")
+}
+
+// ---------- Plant structure ----------
+
+model Plant {
+  id    String @id
+  name  String
+  lines Line[]
+
+  @@map("plants")
+}
+
+model Line {
+  id      String @id
+  plantId String @map("plant_id")
+  name    String
+
+  plant    Plant     @relation(fields: [plantId], references: [id])
+  machines Machine[]
+  users    User[]
+
+  @@map("lines")
+}
+
+/// IDs match the simulator in @factorypulse/shared (M-01 ... M-08), so telemetry lines up with these rows.
+model Machine {
+  id           String @id
+  lineId       String @map("line_id")
+  name         String
+  /// Units per minute at normal running speed.
+  nominalSpeed Float  @map("nominal_speed")
+  /// Seconds per unit at nominal speed. Used for OEE performance.
+  idealCycleS  Float  @map("ideal_cycle_s")
+
+  line           Line            @relation(fields: [lineId], references: [id])
+  telemetry      Telemetry[]
+  downtimeEvents DowntimeEvent[]
+  alerts         Alert[]
+
+  @@index([lineId])
+  @@map("machines")
+}
+
+/// Shift times are wall-clock times. A shift whose end is before its start (22:00-06:00) crosses midnight.
+model Shift {
+  id        String   @id
+  name      String
+  startTime DateTime @map("start_time") @db.Time(0)
+  endTime   DateTime @map("end_time") @db.Time(0)
+
+  @@map("shifts")
+}
+
+// ---------- Time series and events ----------
+
+/// The hot table: one row per machine per second. BigInt ID because it grows fast
+/// (8 machines x 86,400 s = about 690,000 rows a day).
+model Telemetry {
+  id          BigInt       @id @default(autoincrement())
+  machineId   String       @map("machine_id")
+  ts          DateTime     @db.Timestamptz(3)
+  state       MachineState
+  speed       Float
+  /// Cumulative since the simulator started, like a real machine counter.
+  goodCount   Int          @map("good_count")
+  rejectCount Int          @map("reject_count")
+
+  machine Machine @relation(fields: [machineId], references: [id])
+
+  /// Every query is "this machine, this time range, newest first", so one composite index serves them all.
+  @@index([machineId, ts(sort: Desc)])
+  @@map("telemetry")
+}
+
+model DowntimeEvent {
+  id        String          @id @default(uuid()) @db.Uuid
+  machineId String          @map("machine_id")
+  startTs   DateTime        @map("start_ts") @db.Timestamptz(3)
+  /// Null while the machine is still down.
+  endTs     DateTime?       @map("end_ts") @db.Timestamptz(3)
+  /// Null until an operator logs why it stopped.
+  reason    DowntimeReason?
+
+  machine Machine @relation(fields: [machineId], references: [id])
+
+  @@index([machineId, startTs])
+  @@map("downtime_events")
+}
+
+model Alert {
+  id        String      @id @default(uuid()) @db.Uuid
+  machineId String      @map("machine_id")
+  ts        DateTime    @db.Timestamptz(3)
+  kind      AlertKind
+  /// The reading that triggered the alert (speed, or reject rate as a fraction).
+  value     Float
+  status    AlertStatus @default(OPEN)
+  ackedById String?     @map("acked_by") @db.Uuid
+  ackedAt   DateTime?   @map("acked_at") @db.Timestamptz(3)
+
+  machine Machine @relation(fields: [machineId], references: [id])
+  ackedBy User?   @relation(fields: [ackedById], references: [id])
+
+  @@index([status, ts])
+  @@index([machineId, ts])
+  @@map("alerts")
+}
