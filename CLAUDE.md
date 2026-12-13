@@ -13,7 +13,12 @@ npm workspaces monorepo:
   - `src/store/machines.ts`: Zustand store (`latest`, capped `history`, one `applyBatch` per tick)
   - `src/components/`: `MachineGrid` (line filter), `MachineCard` (per-machine selector + `memo`), `StatusTimeline`, `Sparkline`, `StatusBadge`
   - `src/timeline/toSegments.ts`: run-length encoding of history into state segments
-- `apps/api/`: Node API (placeholder `src/index.ts` today; Fastify and Prisma from 13 Dec). Runs `.ts` directly with Node type stripping, so relative imports use `.ts` extensions and only erasable syntax (no `enum`, no `namespace`)
+- `apps/api/`: Node API (placeholder `src/index.ts` until Fastify lands). Runs `.ts` directly with Node type stripping, so relative imports use `.ts` extensions and only erasable syntax (no `enum`, no `namespace`)
+  - `prisma/schema.prisma`: data model (snake_case tables via `@@map`), `prisma/migrations/`: SQL migrations, `prisma/seed.ts`: idempotent seed (upserts)
+  - `prisma.config.ts`: Prisma 7 config (schema path, seed command, `DATABASE_URL`; loads `apps/api/.env` with Node's `process.loadEnvFile`)
+  - `src/db.ts`: `createPrismaClient()` with the `@prisma/adapter-pg` driver adapter
+  - `src/generated/prisma/`: generated Prisma client (gitignored; regenerated on `npm install` and by `npm run db:generate -w apps/api`)
+  - `src/seed/seedData.ts`: pure seed data (machines come from the shared `createMachines()`, so IDs match the simulator)
 - `apps/mcp/` (18 Dec): read-only MCP server
 - `packages/shared/` (`@factorypulse/shared`): types and the pure, seeded simulator (`types.ts`, `random.ts`, `simulator.ts`), shared by web and API. Exports TypeScript source directly (no build step)
 - `compose.yaml`: local PostgreSQL 17 for development
@@ -29,6 +34,8 @@ npm workspaces monorepo:
 - Run the web app: `npm run dev:web`
 - Run the API: `npm run dev:api`
 - Local database (needs Docker): `npm run db:up` / `npm run db:down`
+- Database schema: `npm run db:migrate` (Prisma `migrate dev`; add `-- --name <change>` for a new migration), `npm run db:seed`, `npm run db:studio`. Prisma 7's `migrate dev` does not run generate or seed by itself
+- After editing `schema.prisma`: `npm run db:migrate -- --name <change>` then `npm run db:generate -w apps/api`
 - Build: `npm run build`
 
 Run lint, typecheck and tests before saying a change is done.

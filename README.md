@@ -32,17 +32,35 @@ flowchart LR
 
 - React 19, TypeScript (strict), Vite, Zustand, Tailwind CSS v4
 - Node.js, npm workspaces (`apps/web`, `apps/api`, `packages/shared`)
-- PostgreSQL 17 (Docker Compose for local development)
+- PostgreSQL 17 (Docker Compose for local development), Prisma 7 (schema, migrations, seed), argon2 password hashing
 - ESLint, Vitest, GitHub Actions
 
 ## Run locally
 
+Needs Node 26 (`.nvmrc`) and Docker Desktop. Run every command from the repo root.
+
 ```bash
-npm install
-npm run dev:web   # http://localhost:5173
-npm run dev:api   # API (placeholder until Fastify lands)
-npm run db:up     # PostgreSQL 17 in Docker on localhost:5432 (needs Docker)
+npm install                                  # also generates the Prisma client
+cp apps/api/.env.example apps/api/.env       # then set DATABASE_URL (below)
+npm run db:up                                # PostgreSQL 17 in Docker on localhost:5432
+npm run db:migrate                           # create the tables
+npm run db:seed                              # 1 plant, 2 lines, 8 machines, 3 shifts, 3 demo users
+npm run dev:web                              # http://localhost:5173
 ```
+
+For the local Docker database, `DATABASE_URL` is
+`postgresql://fp:fp_local_only@localhost:5432/factorypulse` (the throwaway credentials in `compose.yaml`).
+
+Other commands: `npm run db:studio` (browse the data in Prisma Studio), `npm run db:down` (stop the database; data is kept),
+`npm run dev:api` (API placeholder until Fastify lands).
+
+Demo logins (synthetic data, password `factorypulse-demo`):
+
+| Role | Email | Sees |
+| --- | --- | --- |
+| Admin | `admin@factorypulse.test` | All lines, manages users and machines |
+| Supervisor | `supervisor@factorypulse.test` | All lines, acknowledges alerts |
+| Operator | `operator@factorypulse.test` | Line 1 only |
 
 ## Testing
 

@@ -9,6 +9,9 @@ dist/
 coverage/
 *.log
 
+# Prisma client: generated from schema.prisma on install (postinstall) and by `npm run db:generate -w apps/api`
+apps/api/src/generated/
+
 # Python
 __pycache__/
 .venv/

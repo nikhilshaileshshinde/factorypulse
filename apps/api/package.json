@@ -2,17 +2,29 @@
   "name": "@factorypulse/api",
   "version": "0.1.0",
   "private": true,
-  "description": "FactoryPulse API: Fastify, Prisma and PostgreSQL (Fastify and Prisma arrive on 13 Dec).",
+  "description": "FactoryPulse API: Prisma and PostgreSQL today, Fastify next.",
   "type": "module",
   "scripts": {
     "start": "node src/index.ts",
     "dev": "node --watch src/index.ts",
-    "typecheck": "tsc --noEmit"
+    "postinstall": "prisma generate",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:seed": "prisma db seed",
+    "db:studio": "prisma studio",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
-    "@factorypulse/shared": "*"
+    "@factorypulse/shared": "*",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "argon2": "0.45.2",
+    "pg": "8.23.1"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6"
+    "@types/node": "^26.6.6",
+    "@types/pg": "^8.23.1",
+    "prisma": "7.10.1"
   }
 }
