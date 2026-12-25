@@ -1,12 +1,17 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { ApiError } from "./api/client";
 import { RequireAuth } from "./auth/RequireAuth";
 import { useSession } from "./auth/session";
 import { Layout } from "./components/Layout";
 import { DashboardPage } from "./pages/DashboardPage";
+import { DowntimePage } from "./pages/DowntimePage";
 import { LoginPage } from "./pages/LoginPage";
 import { useMachines } from "./store/machines";
+
+// Loaded on demand: the chart library is larger than the rest of the app together.
+const OeePage = lazy(() => import("./pages/OeePage"));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -34,6 +39,15 @@ export default function App() {
           <Route element={<RequireAuth />}>
             <Route element={<Layout />}>
               <Route index element={<DashboardPage />} />
+              <Route
+                path="oee"
+                element={
+                  <Suspense fallback={<p className="text-zinc-500">Loading…</p>}>
+                    <OeePage />
+                  </Suspense>
+                }
+              />
+              <Route path="downtime" element={<DowntimePage />} />
             </Route>
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

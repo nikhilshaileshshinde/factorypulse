@@ -95,3 +95,63 @@ export type ServerMessage = z.infer<typeof serverMessageSchema>;
 
 /** Close code for "your token is missing, wrong or expired": get a new one, then reconnect. */
 export const WS_UNAUTHORIZED = 4401;
+
+// ---------- Shifts, OEE and downtime ----------
+
+export const shiftsSchema = z.object({
+  /** IANA name, e.g. "Asia/Kolkata". Shift times are wall-clock times in this zone. */
+  timeZone: z.string(),
+  current: z.object({ shiftId: z.string(), date: z.string() }).nullable(),
+  shifts: z.array(z.object({ id: z.string(), name: z.string(), start: z.string(), end: z.string() })),
+});
+export type Shifts = z.infer<typeof shiftsSchema>;
+
+export const oeeFiguresSchema = z.object({
+  plannedS: z.number(),
+  runS: z.number(),
+  goodCount: z.number().int(),
+  rejectCount: z.number().int(),
+  /** These four are fractions: 0.9 means 90%. */
+  availability: z.number(),
+  performance: z.number(),
+  quality: z.number(),
+  oee: z.number(),
+});
+export type OeeFigures = z.infer<typeof oeeFiguresSchema>;
+
+const shiftWindow = { from: z.number(), to: z.number() };
+
+export const oeeSchema = z.object({
+  ...shiftWindow,
+  /** Null when there is no telemetry in this shift. */
+  total: oeeFiguresSchema.nullable(),
+  machines: z.array(oeeFiguresSchema.extend({ machineId: z.string() })),
+});
+
+export const oeeTrendSchema = z.object({
+  ...shiftWindow,
+  bucketMs: z.number().int(),
+  points: z.array(z.object({ lineId: z.string(), ts: z.number(), oee: z.number() })),
+});
+export type OeeTrend = z.infer<typeof oeeTrendSchema>;
+
+export const DOWNTIME_REASONS = [
+  "MECHANICAL",
+  "ELECTRICAL",
+  "MATERIAL_SHORTAGE",
+  "CHANGEOVER",
+  "QUALITY_CHECK",
+  "NO_OPERATOR",
+  "OTHER",
+] as const;
+
+export const downtimeSchema = z.object({
+  id: z.string(),
+  machineId: z.string(),
+  startTs: z.number().int(),
+  /** Null while the machine is still down. */
+  endTs: z.number().int().nullable(),
+  /** Null until someone logs why it stopped. */
+  reason: z.enum(DOWNTIME_REASONS).nullable(),
+});
+export type Downtime = z.infer<typeof downtimeSchema>;

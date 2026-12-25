@@ -13,9 +13,11 @@
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "db:seed:history": "node --env-file-if-exists=.env prisma/seedHistory.ts"
   },
   "dependencies": {
+    "@factorypulse/queries": "*",
     "@factorypulse/shared": "*",
     "@fastify/cookie": "^11.1.6",
     "@fastify/jwt": "^10.2.10",

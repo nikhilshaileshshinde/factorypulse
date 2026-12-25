@@ -4,6 +4,15 @@ import { z } from "zod";
 
 const onOff = z.enum(["on", "off"]).transform((v) => v === "on");
 
+function isTimeZone(name: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: name });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const envSchema = z.object({
   DATABASE_URL: z.string().min(1, "DATABASE_URL is not set. See apps/api/.env.example"),
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -16,6 +25,8 @@ const envSchema = z.object({
   HOST: z.string().default("127.0.0.1"),
   PORT: z.coerce.number().int().min(0).max(65535).default(3000),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
+  /** Zone the shift times are meant in, e.g. "Asia/Kolkata". */
+  PLANT_TIME_ZONE: z.string().default("UTC").refine(isTimeZone, "Not a known time zone"),
   /** Turn off to run the API without generating telemetry. */
   SIMULATOR: onOff.default(true),
   SIMULATOR_SEED: z.coerce.number().int().default(42),

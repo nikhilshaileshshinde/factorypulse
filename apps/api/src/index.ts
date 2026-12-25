@@ -2,6 +2,7 @@
 import { buildApp } from "./app.ts";
 import { loadConfig } from "./config.ts";
 import { createPrismaClient } from "./db.ts";
+import { closeInterruptedDowntime } from "./ingest/downtime.ts";
 import { createIngest } from "./ingest/ingest.ts";
 import { LiveHub } from "./live/hub.ts";
 import { loadLatestReadings } from "./simulator/resume.ts";
@@ -18,6 +19,7 @@ app.addHook("onClose", () => prisma.$disconnect());
 if (config.SIMULATOR) {
   const machines = await prisma.machine.findMany({ orderBy: { id: "asc" } });
   if (machines.length === 0) app.log.warn("No machines in the database. Run `npm run db:seed` first.");
+  await closeInterruptedDowntime(prisma);
   const simulator = createSimulator({
     machines,
     resumeFrom: await loadLatestReadings(prisma, machines.map((m) => m.id)),
