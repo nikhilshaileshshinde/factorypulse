@@ -18,6 +18,12 @@ export function duration(ms: number): string {
   return m < 60 ? `${m} min ${s % 60} s` : `${Math.floor(m / 60)} h ${m % 60} min`;
 }
 
+/** "MATERIAL_SHORTAGE" -> "Material shortage" */
+export function sentence(constant: string): string {
+  const words = constant.toLowerCase().replaceAll("_", " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 /** "L1" -> "Line 1" */
 export function lineName(lineId: string): string {
   return `Line ${lineId.slice(1)}`;

@@ -5,6 +5,8 @@ import { ApiError } from "./api/client";
 import { RequireAuth } from "./auth/RequireAuth";
 import { useSession } from "./auth/session";
 import { Layout } from "./components/Layout";
+import { AlertsPage } from "./pages/AlertsPage";
+import { AuditPage } from "./pages/AuditPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { DowntimePage } from "./pages/DowntimePage";
 import { LoginPage } from "./pages/LoginPage";
@@ -47,6 +49,8 @@ export default function App() {
                   </Suspense>
                 }
               />
+              <Route path="alerts" element={<AlertsPage />} />
+              <Route path="audit" element={<AuditPage />} />
               <Route path="downtime" element={<DowntimePage />} />
             </Route>
           </Route>

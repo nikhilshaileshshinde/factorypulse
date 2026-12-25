@@ -50,7 +50,11 @@ export function useLiveConnection(): void {
       backfill,
       onTelemetry: useMachines.getState().applyBatch,
       onAlert: () => void queryClient.invalidateQueries({ queryKey: ["alerts"] }),
-      onStatus: (status) => useLiveStatus.setState({ status }),
+      onStatus: (status) => {
+        useLiveStatus.setState({ status });
+        // Alerts raised while the connection was down were never pushed to us.
+        if (status === "live") void queryClient.invalidateQueries({ queryKey: ["alerts"] });
+      },
     });
   }, [lineKey, queryClient]);
 }

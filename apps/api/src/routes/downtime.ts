@@ -1,4 +1,4 @@
-import { downtimeSchema, errorSchema, type Downtime } from "@factorypulse/shared";
+import { downtimeReasonSchema, downtimeSchema, errorSchema, type Downtime } from "@factorypulse/shared";
 import { z } from "zod";
 import { lineScope } from "../auth/guards.ts";
 import { HttpError } from "../errors.ts";
@@ -39,6 +39,33 @@ export function downtimeRoutes(app: App, prisma: PrismaClient): void {
         take: MAX_ROWS,
       });
       return events.map(toDto);
+    },
+  );
+
+  app.post(
+    "/downtime/:id/reason",
+    {
+      schema: {
+        tags: ["downtime"],
+        summary: "Log why a machine stopped (all roles, operators on their own line)",
+        params: z.object({ id: z.uuid() }),
+        body: downtimeReasonSchema,
+        response: { 200: downtimeSchema, 403: errorSchema, 404: errorSchema },
+      },
+    },
+    async (req) => {
+      const { id } = req.params;
+      const { reason } = req.body;
+      const event = await prisma.downtimeEvent.findUnique({ where: { id }, include: { machine: true } });
+      if (!event) throw new HttpError(404, "No such downtime event");
+      lineScope(req.user, event.machine.lineId);
+      const [updated] = await prisma.$transaction([
+        prisma.downtimeEvent.update({ where: { id }, data: { reason } }),
+        prisma.auditLog.create({
+          data: { userId: req.user.sub, action: `DOWNTIME_REASON:${reason}`, entity: "downtime_event", entityId: id },
+        }),
+      ]);
+      return toDto(updated);
     },
   );
 }

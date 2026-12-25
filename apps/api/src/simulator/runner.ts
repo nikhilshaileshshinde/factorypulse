@@ -1,6 +1,7 @@
 // Runs the shared simulator on the server: one tick a second for every machine, handed to ingest as one batch.
 import { initialTelemetry, mulberry32, tick, TICK_MS, type Machine, type Telemetry } from "@factorypulse/shared";
 import type { Ingest } from "../ingest/ingest.ts";
+import type { SpikeQueue } from "./spikes.ts";
 
 export interface SimulatorOptions {
   machines: readonly Machine[];
@@ -8,6 +9,7 @@ export interface SimulatorOptions {
   resumeFrom: ReadonlyMap<string, Telemetry>;
   seed: number;
   ingest: Ingest;
+  spikes?: SpikeQueue;
   onError: (err: unknown) => void;
   now?: () => number;
 }
@@ -20,7 +22,7 @@ export interface Simulator {
 }
 
 export function createSimulator(options: SimulatorOptions): Simulator {
-  const { machines, resumeFrom, seed, ingest, onError, now = Date.now } = options;
+  const { machines, resumeFrom, seed, ingest, spikes, onError, now = Date.now } = options;
   const rand = mulberry32(seed);
   let latest = machines.map((m) => resumeFrom.get(m.id) ?? initialTelemetry(m, now()));
   let timer: NodeJS.Timeout | undefined;
@@ -30,7 +32,7 @@ export function createSimulator(options: SimulatorOptions): Simulator {
     // Stamp every reading with the real clock. Adding 1 s to the previous one would drift, and after a
     // restart it would replay the time the server was down.
     const previousTs = now() - TICK_MS;
-    latest = machines.map((m, i) => tick(m, { ...latest[i]!, ts: previousTs }, rand));
+    latest = machines.map((m, i) => tick(m, { ...latest[i]!, ts: previousTs }, rand, spikes?.take(m.id)));
     try {
       await ingest(latest);
     } catch (err) {

@@ -17,7 +17,9 @@
 - REST API with OpenAPI docs
 - Login with three roles enforced in the API: 15-minute access token in memory, rotating refresh token in an httpOnly cookie
 - OEE per shift, line and machine (availability, performance, quality), computed in SQL, with a trend chart; downtime list
-- Coming next: anomaly alerts, MCP server
+- Anomaly alerts for unusual speed and too many rejects, pushed live; supervisors acknowledge them, operators log the reason of a stop, and an audit log records who did what
+- "Plant a spike" button: make a machine misbehave and watch the alert arrive
+- Coming next: MCP server
 
 ## Architecture
 

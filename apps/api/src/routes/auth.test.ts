@@ -112,8 +112,10 @@ describe("guards", () => {
 });
 
 describe("POST /alerts/:id/ack", () => {
-  const newAlert = () =>
-    h.prisma.alert.create({ data: { machineId: "M-05", ts: new Date(), kind: "SPEED_ANOMALY", value: 63 } });
+  const newAlert = async () => {
+    await h.prisma.alert.deleteMany(); // only one alert per machine and kind may be open
+    return h.prisma.alert.create({ data: { machineId: "M-05", ts: new Date(), kind: "SPEED_ANOMALY", value: 63 } });
+  };
   const ack = async (id: string, role: "OPERATOR" | "SUPERVISOR") =>
     h.app.inject({ method: "POST", url: `/alerts/${id}/ack`, headers: await h.as(role) });
 

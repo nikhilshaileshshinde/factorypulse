@@ -18,20 +18,24 @@ import type { PrismaClient } from "./generated/prisma/client.ts";
 import type { LiveHub } from "./live/hub.ts";
 import { liveRoutes } from "./live/socket.ts";
 import { alertRoutes } from "./routes/alerts.ts";
+import { auditRoutes } from "./routes/audit.ts";
 import { authRoutes } from "./routes/auth.ts";
 import { downtimeRoutes } from "./routes/downtime.ts";
 import { healthRoutes } from "./routes/health.ts";
 import { kpiRoutes } from "./routes/kpi.ts";
 import { machineRoutes } from "./routes/machines.ts";
+import { simulatorRoutes } from "./routes/simulator.ts";
 import { telemetryRoutes } from "./routes/telemetry.ts";
+import type { SpikeQueue } from "./simulator/spikes.ts";
 
 export interface AppDeps {
   config: Config;
   prisma: PrismaClient;
   hub: LiveHub;
+  spikes: SpikeQueue;
 }
 
-export async function buildApp({ config, prisma, hub }: AppDeps): Promise<FastifyInstance> {
+export async function buildApp({ config, prisma, hub, spikes }: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({
     logger: { level: config.LOG_LEVEL },
     // Believe X-Forwarded-For only for as many hops as there are real proxies; the rest could be forged.
@@ -79,7 +83,9 @@ export async function buildApp({ config, prisma, hub }: AppDeps): Promise<Fastif
     const secured = scope.withTypeProvider<ZodTypeProvider>();
     machineRoutes(secured, prisma);
     telemetryRoutes(secured, prisma);
-    alertRoutes(secured, prisma);
+    alertRoutes(secured, prisma, hub);
+    auditRoutes(secured, prisma);
+    simulatorRoutes(secured, prisma, config, spikes);
     kpiRoutes(secured, prisma, config);
     downtimeRoutes(secured, prisma);
   });

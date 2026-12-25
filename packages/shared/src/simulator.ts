@@ -2,7 +2,7 @@
 // so the same seed gives the same run. The same code runs in the browser (Web Worker) and on the server.
 
 import type { Rand } from "./random.ts";
-import type { Machine, MachineState, Telemetry } from "./types.ts";
+import type { Machine, MachineState, SpikeKind, Telemetry } from "./types.ts";
 
 /** Probability of moving to each next state, per 1-second tick. Each row sums to 1. */
 const TRANSITIONS: Record<MachineState, ReadonlyArray<readonly [MachineState, number]>> = {
@@ -30,6 +30,8 @@ export const REJECT_RATE = 0.02;
 /** On average one spike every ~300 running ticks, so the anomaly detector has something to find. */
 export const SPIKE_CHANCE = 1 / 300;
 const SPIKE_REJECT_RATE = 0.2;
+/** Higher than a random spike, so that a planted one is certain to be noticed. */
+const PLANTED_REJECT_RATE = 0.5;
 const SPIKE_SPEED_FACTOR = 1.4;
 const SPEED_NOISE = 0.05; // +/- 5%
 /** Rated top speed relative to nominal speed. */
@@ -50,15 +52,18 @@ export function initialTelemetry(machine: Machine, ts: number): Telemetry {
   return { machineId: machine.id, ts, state: "RUNNING", speed: machine.nominalSpeed, goodCount: 0, rejectCount: 0 };
 }
 
-export function tick(machine: Machine, prev: Telemetry, rand: Rand): Telemetry {
-  const state = nextState(prev.state, rand);
+/** `planted` forces an anomaly on this reading (the machine runs, whatever state it was in). */
+export function tick(machine: Machine, prev: Telemetry, rand: Rand, planted?: SpikeKind): Telemetry {
+  const rolled = nextState(prev.state, rand);
+  const state = planted ? "RUNNING" : rolled;
   const ts = prev.ts + TICK_MS;
 
   if (state !== "RUNNING") {
     return { ...prev, ts, state, speed: 0 };
   }
 
-  const spike = rand() < SPIKE_CHANCE ? (rand() < 0.5 ? "speed" : "reject") : null;
+  const random = rand() < SPIKE_CHANCE ? (rand() < 0.5 ? "speed" : "reject") : undefined;
+  const spike = planted ?? random; // a random spike must not interrupt a planted one
   const noise = 1 + (rand() * 2 - 1) * SPEED_NOISE;
   const speedFactor = spike === "speed" ? SPIKE_SPEED_FACTOR : noise;
   const speed = round1(machine.nominalSpeed * speedFactor);
@@ -66,7 +71,7 @@ export function tick(machine: Machine, prev: Telemetry, rand: Rand): Telemetry {
   // Units made this second. Adding rand() before flooring keeps the long-run average exact
   // (e.g. 1.5 units/s gives 1 or 2 units, averaging 1.5).
   const produced = Math.floor(speed / 60 + rand());
-  const rejectRate = spike === "reject" ? SPIKE_REJECT_RATE : REJECT_RATE;
+  const rejectRate = planted === "reject" ? PLANTED_REJECT_RATE : spike === "reject" ? SPIKE_REJECT_RATE : REJECT_RATE;
   let rejects = 0;
   for (let i = 0; i < produced; i++) {
     if (rand() < rejectRate) rejects++;

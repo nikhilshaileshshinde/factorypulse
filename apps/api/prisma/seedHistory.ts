@@ -3,6 +3,7 @@
 import { parseArgs } from "node:util";
 import { createMachines, initialTelemetry, mulberry32, tick, TICK_MS, type Telemetry } from "@factorypulse/shared";
 import pg from "pg";
+import { createDetector } from "../src/anomaly/detector.ts";
 import { loadConfig } from "../src/config.ts";
 
 const { values } = parseArgs({
@@ -28,6 +29,14 @@ try {
   await db.end();
 }
 
+interface PastAlert {
+  machineId: string;
+  kind: string;
+  value: number;
+  ts: number;
+  ackedAt: number;
+}
+
 async function generate(startTs: number, ticks: number): Promise<void> {
   const machines = createMachines();
   const rand = mulberry32(7);
@@ -35,6 +44,10 @@ async function generate(startTs: number, ticks: number): Promise<void> {
   let rows: Telemetry[] = [];
   const downSince = new Map<string, number>();
   const stops: Array<{ machineId: string; start: number; end: number }> = [];
+
+  const detect = createDetector();
+  const alerts: PastAlert[] = [];
+  const openUntil = new Map<string, number>(); // machine and kind -> when someone acknowledged it
 
   for (let i = 0; i < ticks; i++) {
     latest = machines.map((m, k) => tick(m, latest[k]!, rand));
@@ -46,6 +59,15 @@ async function generate(startTs: number, ticks: number): Promise<void> {
         downSince.delete(r.machineId);
       }
     }
+    for (const r of latest) {
+      for (const a of detect(r)) {
+        const key = `${r.machineId}/${a.kind}`;
+        if (r.ts < (openUntil.get(key) ?? 0)) continue; // one open alert per machine and kind
+        const ackedAt = r.ts + (5 + rand() * 175) * 60_000; // somebody looks at it within 3 hours
+        openUntil.set(key, ackedAt);
+        alerts.push({ ...a, machineId: r.machineId, ts: r.ts, ackedAt });
+      }
+    }
     rows.push(...latest);
     if (rows.length >= 20_000 || i === ticks - 1) {
       await insertTelemetry(rows);
@@ -53,7 +75,8 @@ async function generate(startTs: number, ticks: number): Promise<void> {
     }
   }
   await insertStops(stops, rand);
-  console.log(`Wrote ${ticks * machines.length} readings and ${stops.length} stops covering ${hours} h.`);
+  await insertAlerts(alerts, startTs + ticks * TICK_MS);
+  console.log(`Wrote ${ticks * machines.length} readings, ${stops.length} stops and ${alerts.length} alerts covering ${hours} h.`);
 }
 
 /** Whole columns as arrays: far fewer parameters, and much faster, than one placeholder per value. */
@@ -85,6 +108,26 @@ async function insertStops(stops: ReadonlyArray<{ machineId: string; start: numb
       stops.map((s) => s.start),
       stops.map((s) => s.end),
       stops.map(() => reasons[Math.floor(rand() * reasons.length)] ?? null),
+    ],
+  );
+}
+
+/** Alerts whose acknowledgement would lie in the future are still open. */
+async function insertAlerts(alerts: readonly PastAlert[], now: number) {
+  await db.query(
+    `INSERT INTO alerts (id, machine_id, ts, kind, value, status, acked_by, acked_at)
+     SELECT gen_random_uuid(), m, to_timestamp(t / 1000.0), k::"AlertKind", v,
+            (CASE WHEN a < $6 THEN 'ACKNOWLEDGED' ELSE 'OPEN' END)::"AlertStatus",
+            CASE WHEN a < $6 THEN (SELECT id FROM users WHERE role = 'SUPERVISOR' LIMIT 1) END,
+            CASE WHEN a < $6 THEN to_timestamp(a / 1000.0) END
+     FROM unnest($1::text[], $2::float8[], $3::text[], $4::float8[], $5::float8[]) AS x(m, t, k, v, a)`,
+    [
+      alerts.map((a) => a.machineId),
+      alerts.map((a) => a.ts),
+      alerts.map((a) => a.kind),
+      alerts.map((a) => a.value),
+      alerts.map((a) => a.ackedAt),
+      now,
     ],
   );
 }
