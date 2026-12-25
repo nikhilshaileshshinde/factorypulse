@@ -11,6 +11,8 @@ export interface MachinesState {
   history: Record<string, Telemetry[]>;
   /** Apply one tick's batch (all machines) as ONE store update, so subscribers are notified once. */
   applyBatch: (readings: Telemetry[]) => void;
+  /** Merge older readings fetched over REST with whatever has already arrived live. */
+  applyBackfill: (readings: Telemetry[]) => void;
   reset: () => void;
 }
 
@@ -26,6 +28,12 @@ export function appendCapped<T>(items: readonly T[], item: T, limit: number): T[
   return next;
 }
 
+/** Union of two reading lists, oldest first. Overlap is expected (backfill meets live), so equal times count once. */
+export function mergeByTime(a: readonly Telemetry[], b: readonly Telemetry[]): Telemetry[] {
+  const byTs = new Map([...a, ...b].map((r) => [r.ts, r]));
+  return [...byTs.values()].sort((x, y) => x.ts - y.ts);
+}
+
 export const useMachines = create<MachinesState>()((set) => ({
   latest: {},
   history: {},
@@ -36,6 +44,17 @@ export const useMachines = create<MachinesState>()((set) => ({
       for (const r of readings) {
         latest[r.machineId] = r;
         history[r.machineId] = appendCapped(history[r.machineId] ?? [], r, HISTORY_LIMIT);
+      }
+      return { latest, history };
+    }),
+  applyBackfill: (readings) =>
+    set((state) => {
+      const latest = { ...state.latest };
+      const history = { ...state.history };
+      for (const [id, incoming] of Map.groupBy(readings, (r) => r.machineId)) {
+        const merged = mergeByTime(history[id] ?? [], incoming).slice(-HISTORY_LIMIT);
+        history[id] = merged;
+        latest[id] = merged.at(-1)!;
       }
       return { latest, history };
     }),

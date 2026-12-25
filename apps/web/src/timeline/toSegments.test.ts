@@ -27,6 +27,14 @@ describe("toSegments", () => {
     ]);
   });
 
+  it("leaves a hole where no data was recorded", () => {
+    const [first] = historyOf(["RUNNING"]);
+    expect(toSegments([first!, { ...first!, ts: 60_000 }])).toEqual([
+      { state: "RUNNING", start: 0, end: 1000 },
+      { state: "RUNNING", start: 60_000, end: 61_000 },
+    ]);
+  });
+
   it("merges runs and leaves no gaps between segments", () => {
     const segments = toSegments(historyOf(["RUNNING", "RUNNING", "DOWN", "DOWN", "DOWN", "SETUP", "RUNNING"]));
     expect(segments.map((s) => s.state)).toEqual(["RUNNING", "DOWN", "SETUP", "RUNNING"]);

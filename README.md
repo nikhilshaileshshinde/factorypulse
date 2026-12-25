@@ -12,10 +12,11 @@
 
 - Live machine cards for 8 machines on 2 lines (state, speed, output, reject %, 60-second speed sparkline), filterable by line
 - Status timeline: what each machine did over the last 60 minutes
-- Seeded, deterministic machine simulator running in a Web Worker
-- REST API with OpenAPI docs; the same simulator runs on the server and writes 8 readings a second to PostgreSQL
+- Live data over a WebSocket with one room per line; the dashboard reconnects by itself and backfills what it missed
+- Seeded, deterministic machine simulator on the server, writing 8 readings a second to PostgreSQL
+- REST API with OpenAPI docs
 - Login with three roles enforced in the API: 15-minute access token in memory, rotating refresh token in an httpOnly cookie
-- Coming next: OEE per shift, anomaly alerts, WebSocket push, MCP server
+- Coming next: OEE per shift, anomaly alerts, MCP server
 
 ## Architecture
 

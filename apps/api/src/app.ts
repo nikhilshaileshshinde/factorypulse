@@ -4,6 +4,7 @@ import jwt from "@fastify/jwt";
 import rateLimit from "@fastify/rate-limit";
 import swagger from "@fastify/swagger";
 import swaggerUi from "@fastify/swagger-ui";
+import websocket from "@fastify/websocket";
 import Fastify, { type FastifyInstance } from "fastify";
 import {
   jsonSchemaTransform,
@@ -14,6 +15,8 @@ import {
 import { authenticate } from "./auth/guards.ts";
 import type { Config } from "./config.ts";
 import type { PrismaClient } from "./generated/prisma/client.ts";
+import type { LiveHub } from "./live/hub.ts";
+import { liveRoutes } from "./live/socket.ts";
 import { alertRoutes } from "./routes/alerts.ts";
 import { authRoutes } from "./routes/auth.ts";
 import { healthRoutes } from "./routes/health.ts";
@@ -23,9 +26,10 @@ import { telemetryRoutes } from "./routes/telemetry.ts";
 export interface AppDeps {
   config: Config;
   prisma: PrismaClient;
+  hub: LiveHub;
 }
 
-export async function buildApp({ config, prisma }: AppDeps): Promise<FastifyInstance> {
+export async function buildApp({ config, prisma, hub }: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({
     logger: { level: config.LOG_LEVEL },
     // Believe X-Forwarded-For only for as many hops as there are real proxies; the rest could be forged.
@@ -59,10 +63,13 @@ export async function buildApp({ config, prisma }: AppDeps): Promise<FastifyInst
     verify: { algorithms: ["HS256"] },
   });
   await app.register(rateLimit, { global: false });
+  // Clients only send tiny messages, so anything large is refused.
+  await app.register(websocket, { options: { maxPayload: 8192 } });
 
   const open = app.withTypeProvider<ZodTypeProvider>();
   healthRoutes(open, prisma);
   authRoutes(open, prisma, config);
+  liveRoutes(open, hub); // authenticates with its first message instead of a header
 
   // Everything registered in this scope needs a valid access token, so a new route is protected by default.
   await app.register(async (scope) => {
