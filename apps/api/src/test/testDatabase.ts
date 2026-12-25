@@ -2,11 +2,16 @@
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 import pg from "pg";
+
+// Relative to this file, not to the working directory: tests of other workspaces use it too.
+const API_FOLDER = fileURLToPath(new URL("../../", import.meta.url));
+const ENV_FILE = `${API_FOLDER}.env`;
 
 /** TEST_DATABASE_URL if set (CI), otherwise the development database's name plus `suffix`. */
 export function testDatabaseUrl(suffix = "_test"): string {
-  if (!process.env["TEST_DATABASE_URL"] && existsSync(".env")) process.loadEnvFile(".env");
+  if (!process.env["TEST_DATABASE_URL"] && existsSync(ENV_FILE)) process.loadEnvFile(ENV_FILE);
   const explicit = process.env["TEST_DATABASE_URL"];
   if (explicit) return explicit;
   const dev = process.env["DATABASE_URL"];
@@ -35,6 +40,7 @@ export async function prepareTestDatabase(url: string): Promise<void> {
 
   const prismaCli = createRequire(import.meta.url).resolve("prisma/build/index.js");
   execFileSync(process.execPath, [prismaCli, "migrate", "deploy"], {
+    cwd: API_FOLDER, // where prisma.config.ts is
     env: { ...process.env, DATABASE_URL: url },
     stdio: "pipe",
   });

@@ -29,7 +29,10 @@ npm workspaces monorepo:
   - `src/db.ts`: `createPrismaClient()` with the `@prisma/adapter-pg` driver adapter
   - `src/generated/prisma/`: generated Prisma client (gitignored; regenerated on `npm install` and by `npm run db:generate -w apps/api`)
   - `src/seed/seedDatabase.ts`: writes the seed (used by the seed command and the tests); `src/seed/seedData.ts`: pure seed data (machines come from the shared `createMachines()`, so IDs match the simulator)
-- `apps/mcp/` (18 Dec): read-only MCP server
+- `apps/mcp/`: read-only MCP server over stdio, registered in `.mcp.json`
+  - `src/server.ts`: the four tools (`createServer()` takes a `Query`, so tests run it in memory); `src/plant.ts`: SQL for machines, downtime and alerts (OEE comes from `packages/queries`)
+  - `src/readOnlyRole.ts` / `src/setup.ts`: create the role `factorypulse_mcp` (SELECT on `READABLE_TABLES` only) and write `apps/mcp/.env`; `src/db.ts` refuses a more powerful user
+  - Never `console.log` in the server: stdout carries the protocol
 - `apps/e2e/`: Playwright tests against the built web app (port 4173), the real API (3100) and the database `factorypulse_e2e_test`; `startApi.ts` prepares it. Uses the installed Edge (Chrome in CI)
 - `packages/shared/` (`@factorypulse/shared`): types and the pure, seeded simulator (`types.ts`, `random.ts`, `simulator.ts`) plus the Zod API schemas (`schemas.ts`), shared by web and API. Exports TypeScript source directly (no build step)
 - `packages/queries/` (`@factorypulse/queries`): raw SQL for OEE and shift windows as functions over a `Query` callback, so the API (Prisma) and the MCP server (read-only connection) share it. Pass time ranges as parameters or the index is not used (`docs/oee-query-plan.md`)
@@ -44,6 +47,7 @@ npm workspaces monorepo:
 - Type check: `npm run typecheck`
 - Test: `npm test` (watch mode: `npm run test:watch -w apps/web`; one package: `npm test -w packages/shared`)
 - End-to-end tests: `npm run test:e2e` (needs the local database)
+- MCP server: `npm run mcp:setup` once, then it is started by the MCP client
 - Run the web app: `npm run dev:web`
 - Run the API: `npm run dev:api`
 - API tests need the local database running (`npm run db:up`); they use a separate `factorypulse_test` database

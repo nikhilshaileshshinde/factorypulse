@@ -21,6 +21,7 @@
     "db:seed": "npm run db:seed -w apps/api",
     "db:seed:history": "npm run db:seed:history -w apps/api --",
     "db:studio": "npm run db:studio -w apps/api",
+    "mcp:setup": "npm run setup -w apps/mcp",
     "build": "npm run build --workspaces --if-present",
     "lint": "eslint .",
     "typecheck": "npm run typecheck --workspaces --if-present",
