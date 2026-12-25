@@ -36,17 +36,18 @@ describe("simulator", () => {
   const runs = run(42, 10_000);
 
   it("only ever produces valid states", () => {
-    for (const history of runs.values()) {
-      for (const t of history) expect(MACHINE_STATES).toContain(t.state);
-    }
+    // One assertion on the collected states: 80,000 separate ones took seconds and timed out on a busy computer.
+    const seen = new Set([...runs.values()].flat().map((t) => t.state));
+    expect([...seen].sort()).toEqual([...MACHINE_STATES].sort());
   });
 
   it("never decreases good or reject counts", () => {
     for (const history of runs.values()) {
-      for (let i = 1; i < history.length; i++) {
-        expect(history[i]!.goodCount).toBeGreaterThanOrEqual(history[i - 1]!.goodCount);
-        expect(history[i]!.rejectCount).toBeGreaterThanOrEqual(history[i - 1]!.rejectCount);
-      }
+      const drops = history.filter((t, i) => {
+        const before = history[i - 1];
+        return before && (t.goodCount < before.goodCount || t.rejectCount < before.rejectCount);
+      });
+      expect(drops).toEqual([]);
     }
   });
 

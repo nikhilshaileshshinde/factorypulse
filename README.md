@@ -41,7 +41,7 @@ flowchart LR
 - Fastify 5 with Zod schemas shared between API and web; OpenAPI docs generated from them
 - PostgreSQL 17 (Docker Compose for local development), Prisma 7 (schema, migrations, seed)
 - argon2id password hashing from Node's built-in `crypto`
-- ESLint, Vitest, GitHub Actions
+- ESLint, Vitest, Playwright, GitHub Actions
 
 ## Run locally
 
@@ -77,11 +77,18 @@ Demo logins (synthetic data, password `factorypulse-demo`):
 npm run lint
 npm run typecheck
 npm test          # the API tests need PostgreSQL: run `npm run db:up` first
+npm run test:e2e  # a real browser against the built app (Edge on Windows)
 ```
 
 The API tests use a real database (`factorypulse_test`, created automatically next to the development one), never mocks.
 
-What is covered: <!-- unit, API, component, e2e -->
+The end-to-end tests use a third database (`factorypulse_e2e_test`) and their own ports, so the dev servers can stay up. CI runs everything on every pull request.
+
+| Level | Tests | Covers |
+| --- | --- | --- |
+| Unit and component (Vitest, Testing Library) | 40 | Simulator, store, WebSocket client with reconnect and backfill, token refresh, OEE tiles, alert row |
+| API on real PostgreSQL (Vitest, Fastify `inject`) | 75 | Login, token rotation and reuse, roles and line scope, OEE against hand-computed numbers, live messages, anomaly detector, alerts, audit log |
+| End to end (Playwright) | 3 | A supervisor watches live data and acknowledges an alert; an operator is limited to one line; session survives a reload |
 
 ## Results
 
