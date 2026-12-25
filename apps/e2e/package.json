@@ -1,0 +1,15 @@
+{
+  "name": "@factorypulse/e2e",
+  "version": "0.1.0",
+  "private": true,
+  "description": "End-to-end tests: a real browser, the built web app, the real API and PostgreSQL.",
+  "type": "module",
+  "scripts": {
+    "e2e": "playwright test",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.6"
+  }
+}
