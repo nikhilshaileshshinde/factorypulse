@@ -1,0 +1,19 @@
+# Render blueprint for the API. In the Render dashboard: New > Blueprint > this repository.
+services:
+  - type: web
+    name: factorypulse-api
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    autoDeployTrigger: checksPass
+    envVars:
+      # Asked for once in the dashboard: the connection string of the hosted PostgreSQL.
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: TELEMETRY_RETENTION_HOURS
+        value: "48"
+      # Render's own proxy.
+      - key: TRUST_PROXY_HOPS
+        value: "1"

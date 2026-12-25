@@ -30,6 +30,7 @@ export async function createHarness(env: Record<string, string> = {}): Promise<H
     LOG_LEVEL: "silent",
     SIMULATOR: "off",
     LOGIN_RATE_LIMIT: "1000",
+    REPORT_CACHE: "off",
     ...env,
   });
   const hub = new LiveHub();

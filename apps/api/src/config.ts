@@ -27,6 +27,10 @@ const envSchema = z.object({
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   /** Zone the shift times are meant in, e.g. "Asia/Kolkata". */
   PLANT_TIME_ZONE: z.string().default("UTC").refine(isTimeZone, "Not a known time zone"),
+  /** Tests turn this off, because they rewrite shifts that are already over. */
+  REPORT_CACHE: onOff.default(true),
+  /** Telemetry older than this is deleted every hour. Not set: keep everything. */
+  TELEMETRY_RETENTION_HOURS: z.coerce.number().int().min(24).optional(),
   /** Turn off to run the API without generating telemetry. */
   SIMULATOR: onOff.default(true),
   SIMULATOR_SEED: z.coerce.number().int().default(42),

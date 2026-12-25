@@ -13,6 +13,8 @@
     "packages/*"
   ],
   "scripts": {
+    "setup": "node scripts/setup.ts",
+    "dev": "node scripts/dev.ts",
     "dev:web": "npm run dev -w apps/web",
     "dev:api": "npm run dev -w apps/api",
     "db:up": "docker compose up -d --wait",

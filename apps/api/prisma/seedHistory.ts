@@ -1,5 +1,5 @@
 // Fills the past with simulated telemetry and downtime, so OEE and shift reports have something to show right away.
-// Usage: npm run db:seed:history -- [--hours 24] [--reset]
+// Usage: npm run db:seed:history -- [--hours 24] [--reset] [--if-empty]
 import { parseArgs } from "node:util";
 import { createMachines, initialTelemetry, mulberry32, tick, TICK_MS, type Telemetry } from "@factorypulse/shared";
 import pg from "pg";
@@ -7,7 +7,7 @@ import { createDetector } from "../src/anomaly/detector.ts";
 import { loadConfig } from "../src/config.ts";
 
 const { values } = parseArgs({
-  options: { hours: { type: "string", default: "24" }, reset: { type: "boolean", default: false } },
+  options: { hours: { type: "string", default: "24" }, reset: { type: "boolean", default: false }, "if-empty": { type: "boolean", default: false } },
 });
 const hours = Number(values.hours);
 if (!(hours > 0 && hours <= 72)) throw new Error("--hours must be between 1 and 72");
@@ -19,8 +19,9 @@ try {
   if (values.reset) await db.query("TRUNCATE telemetry, downtime_events, alerts RESTART IDENTITY");
   const { rowCount } = await db.query("SELECT 1 FROM telemetry LIMIT 1");
   // History must come before everything else: the counters only ever go up.
-  if (rowCount) throw new Error("There is telemetry already. Stop the API and add --reset to replace it.");
-  await generate(Date.now() - hours * 3_600_000, hours * 3600);
+  if (rowCount && !values["if-empty"]) throw new Error("There is telemetry already. Stop the API and add --reset to replace it.");
+  if (rowCount) console.log("There is telemetry already; nothing to do.");
+  else await generate(Date.now() - hours * 3_600_000, hours * 3600);
   await db.query("COMMIT");
 } catch (err) {
   await db.query("ROLLBACK");
