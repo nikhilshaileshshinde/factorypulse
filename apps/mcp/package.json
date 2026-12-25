@@ -1,0 +1,24 @@
+{
+  "name": "@factorypulse/mcp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Read-only MCP server: lets an MCP client such as Claude answer questions about the plant.",
+  "type": "module",
+  "scripts": {
+    "start": "node --env-file=.env src/index.ts",
+    "setup": "node src/setup.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@factorypulse/queries": "*",
+    "@factorypulse/shared": "*",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "pg": "8.23.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@types/pg": "^8.23.1"
+  }
+}
