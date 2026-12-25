@@ -1,5 +1,17 @@
-import { downtimeSchema, machineSchema, oeeSchema, oeeTrendSchema, shiftsSchema } from "@factorypulse/shared";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import {
+  alertSchema,
+  auditEntrySchema,
+  downtimeSchema,
+  machineSchema,
+  oeeSchema,
+  oeeTrendSchema,
+  shiftsSchema,
+  type Alert,
+  type Downtime,
+  type SpikeKind,
+} from "@factorypulse/shared";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { z } from "zod";
 import { api } from "./client";
 
 const machinesSchema = machineSchema.array();
@@ -47,4 +59,42 @@ export function useDowntime(hours: number) {
     queryFn: () => api(`/downtime?from=${Date.now() - hours * 3_600_000}`, downtimeList),
     refetchInterval: 10_000,
   });
+}
+
+export function useSetDowntimeReason() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: NonNullable<Downtime["reason"]> }) =>
+      api(`/downtime/${id}/reason`, downtimeSchema, { method: "POST", body: JSON.stringify({ reason }) }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["downtime"] }),
+  });
+}
+
+const alertList = alertSchema.array();
+
+/** Kept fresh by the live connection, which invalidates ["alerts"] on every alert message. */
+export function useAlerts(status: Alert["status"]) {
+  return useQuery({ queryKey: ["alerts", status], queryFn: () => api(`/alerts?status=${status}`, alertList) });
+}
+
+export function useAcknowledge() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api(`/alerts/${id}/ack`, alertSchema, { method: "POST" }),
+    // Also after an error: if someone else was faster (409), the list is out of date.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["alerts"] }),
+  });
+}
+
+export function usePlantSpike() {
+  return useMutation({
+    mutationFn: (spike: { machineId: string; kind: SpikeKind }) =>
+      api("/simulator/spike", z.object({ planted: z.literal(true) }), { method: "POST", body: JSON.stringify(spike) }),
+  });
+}
+
+const auditList = auditEntrySchema.array();
+
+export function useAuditLog() {
+  return useQuery({ queryKey: ["audit"], queryFn: () => api("/audit", auditList) });
 }

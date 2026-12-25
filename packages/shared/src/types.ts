@@ -26,3 +26,8 @@ export interface Telemetry {
   /** Cumulative rejected units since start. Never decreases. */
   rejectCount: number;
 }
+
+export const SPIKE_KINDS = ["speed", "reject"] as const;
+
+/** An anomaly the simulator can produce: much too fast, or far too many rejects. */
+export type SpikeKind = (typeof SPIKE_KINDS)[number];

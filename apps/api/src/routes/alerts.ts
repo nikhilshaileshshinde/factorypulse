@@ -1,27 +1,38 @@
-import { alertSchema, errorSchema, type Alert as AlertDto } from "@factorypulse/shared";
+import { ALERT_STATUSES, alertSchema, errorSchema } from "@factorypulse/shared";
 import { z } from "zod";
-import { requireRole } from "../auth/guards.ts";
+import { toAlertDto, withAcker } from "../anomaly/alertDto.ts";
+import { lineScope, requireRole } from "../auth/guards.ts";
 import { HttpError } from "../errors.ts";
-import type { Alert, PrismaClient } from "../generated/prisma/client.ts";
+import type { PrismaClient } from "../generated/prisma/client.ts";
+import type { LiveHub } from "../live/hub.ts";
 import type { App } from "../types.ts";
 
-export const withAcker = { ackedBy: { select: { email: true } } } as const;
+const MAX_ROWS = 200;
 
-export function toAlertDto(a: Alert & { ackedBy: { email: string } | null }): AlertDto {
-  const { id, machineId, kind, value, status } = a;
-  return {
-    id,
-    machineId,
-    kind,
-    value,
-    status,
-    ts: a.ts.getTime(),
-    ackedBy: a.ackedBy?.email ?? null,
-    ackedAt: a.ackedAt?.getTime() ?? null,
-  };
-}
+export function alertRoutes(app: App, prisma: PrismaClient, hub: LiveHub): void {
+  app.get(
+    "/alerts",
+    {
+      schema: {
+        tags: ["alerts"],
+        summary: `Alerts, newest first, at most ${MAX_ROWS}`,
+        querystring: z.object({ status: z.enum(ALERT_STATUSES).optional(), lineId: z.string().optional() }),
+        response: { 200: z.array(alertSchema), 403: errorSchema },
+      },
+    },
+    async (req) => {
+      const lineId = lineScope(req.user, req.query.lineId);
+      const { status } = req.query;
+      const alerts = await prisma.alert.findMany({
+        where: { ...(status && { status }), ...(lineId && { machine: { lineId } }) },
+        orderBy: { ts: "desc" },
+        take: MAX_ROWS,
+        include: withAcker,
+      });
+      return alerts.map(toAlertDto);
+    },
+  );
 
-export function alertRoutes(app: App, prisma: PrismaClient): void {
   app.post(
     "/alerts/:id/ack",
     {
@@ -47,9 +58,15 @@ export function alertRoutes(app: App, prisma: PrismaClient): void {
           throw exists ? new HttpError(409, "Alert was already acknowledged") : new HttpError(404, "No such alert");
         }
         await tx.auditLog.create({ data: { userId, action: "ALERT_ACK", entity: "alert", entityId: id } });
-        return tx.alert.findUniqueOrThrow({ where: { id }, include: withAcker });
+        return tx.alert.findUniqueOrThrow({
+          where: { id },
+          include: { ...withAcker, machine: { select: { lineId: true } } },
+        });
       });
-      return toAlertDto(alert);
+      const dto = toAlertDto(alert);
+      // So the alert also disappears from everyone else's list of open alerts.
+      hub.publish({ type: "alert", lineId: alert.machine.lineId, alert: dto });
+      return dto;
     },
   );
 }

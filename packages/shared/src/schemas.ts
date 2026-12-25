@@ -1,7 +1,7 @@
 // Zod schemas for everything that crosses the network. The API validates with them and generates its OpenAPI
 // docs from them; the web app infers its types from them, so the two sides cannot drift apart.
 import { z } from "zod";
-import { MACHINE_STATES } from "./types.ts";
+import { MACHINE_STATES, SPIKE_KINDS } from "./types.ts";
 
 export const machineStateSchema = z.enum(MACHINE_STATES);
 
@@ -155,3 +155,18 @@ export const downtimeSchema = z.object({
   reason: z.enum(DOWNTIME_REASONS).nullable(),
 });
 export type Downtime = z.infer<typeof downtimeSchema>;
+
+export const downtimeReasonSchema = z.object({ reason: z.enum(DOWNTIME_REASONS) });
+
+// ---------- Audit and simulator ----------
+
+export const auditEntrySchema = z.object({
+  id: z.string(),
+  user: z.string(),
+  action: z.string(),
+  entity: z.string(),
+  entityId: z.string(),
+  ts: z.number().int(),
+});
+
+export const spikeSchema = z.object({ machineId: z.string(), kind: z.enum(SPIKE_KINDS) });

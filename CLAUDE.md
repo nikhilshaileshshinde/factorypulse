@@ -13,12 +13,14 @@ npm workspaces monorepo:
   - `src/api/client.ts`: the only HTTP code (`/api` prefix, bearer token, silent refresh on 401); `src/api/queries.ts`: TanStack Query hooks
   - `src/auth/`: in-memory session store and `RequireAuth`; `src/pages/`: one file per route
   - `src/oee/`: tiles and trend chart; series colours are the `--series-N` variables in `index.css`, one per production line
+  - `src/alerts/`: `AlertRow` (acknowledge button only for supervisors and admins), `PlantSpike` (demo control)
   - `src/store/machines.ts`: Zustand store (`latest`, capped `history`, one `applyBatch` per tick, `applyBackfill` merges REST history)
   - `src/components/`: `MachineGrid` (line filter), `MachineCard` (per-machine selector + `memo`), `StatusTimeline`, `Sparkline`, `StatusBadge`
   - `src/timeline/toSegments.ts`: run-length encoding of history into state segments
 - `apps/api/`: Fastify API. Runs `.ts` directly with Node type stripping, so relative imports use `.ts` extensions and only erasable syntax (no `enum`, no `namespace`, no parameter properties)
   - `src/index.ts`: entry point (config, database, app, simulator); `src/app.ts`: `buildApp()` without listening, for tests; `src/config.ts`: all env vars, validated once
-  - `src/routes/`: one file per resource; `src/ingest/`: the only way telemetry is written, also derives downtime events; `src/simulator/`: 1 Hz server-side runner
+  - `src/routes/`: one file per resource; `src/ingest/`: the only way telemetry is written, also derives downtime events and alerts; `src/simulator/`: 1 Hz server-side runner, `spikes.ts` (spikes planted through the API), `resume.ts` (continue after a restart)
+  - `src/anomaly/detector.ts`: pure detector (rolling z-score for speed, control-chart z-score for rejects). Unusual speeds stay out of its baseline. A partial unique index allows one open alert per machine and kind; Prisma cannot express it, so it lives only in the migration SQL
   - `src/auth/`: `password.ts` (argon2id via `node:crypto`, no native add-on), `refreshTokens.ts` (rotation, reuse revokes the family), `guards.ts` (`authenticate`, `requireRole`, `lineScope`). Routes registered in the secured scope in `app.ts` need a token by default
   - `src/live/`: `hub.ts` (one room per line), `socket.ts` (`/ws`: first message is `auth`, then `subscribe`)
   - `src/test/`: test database set-up and `createHarness()` (real app on real Postgres)

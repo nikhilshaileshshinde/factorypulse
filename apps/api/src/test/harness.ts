@@ -7,12 +7,14 @@ import { loadConfig } from "../config.ts";
 import { createPrismaClient } from "../db.ts";
 import type { PrismaClient } from "../generated/prisma/client.ts";
 import { LiveHub } from "../live/hub.ts";
+import { SpikeQueue } from "../simulator/spikes.ts";
 import { DEMO_PASSWORD, seedDatabase } from "../seed/seedDatabase.ts";
 
 export interface Harness {
   app: FastifyInstance;
   prisma: PrismaClient;
   hub: LiveHub;
+  spikes: SpikeQueue;
   /** Request headers carrying an access token for the demo user with this role. */
   as(role: Role): Promise<{ authorization: string }>;
   close(): Promise<void>;
@@ -31,12 +33,14 @@ export async function createHarness(env: Record<string, string> = {}): Promise<H
     ...env,
   });
   const hub = new LiveHub();
-  const app = await buildApp({ config, prisma, hub });
+  const spikes = new SpikeQueue();
+  const app = await buildApp({ config, prisma, hub, spikes });
   await app.ready();
   return {
     app,
     prisma,
     hub,
+    spikes,
     async as(role) {
       const payload = { email: demoEmail(role), password: DEMO_PASSWORD };
       const res = await app.inject({ method: "POST", url: "/auth/login", payload });
