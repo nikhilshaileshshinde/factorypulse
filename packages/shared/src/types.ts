@@ -1,8 +1,8 @@
 // Shared by the web app, the API and (later) the MCP server, so all three use identical types.
 
-export type MachineState = "RUNNING" | "IDLE" | "SETUP" | "DOWN";
+export const MACHINE_STATES = ["RUNNING", "IDLE", "SETUP", "DOWN"] as const;
 
-export const MACHINE_STATES: readonly MachineState[] = ["RUNNING", "IDLE", "SETUP", "DOWN"];
+export type MachineState = (typeof MACHINE_STATES)[number];
 
 export interface Machine {
   id: string;
@@ -10,7 +10,7 @@ export interface Machine {
   lineId: string;
   /** Units per minute at normal running speed. */
   nominalSpeed: number;
-  /** Seconds per unit at nominal speed (60 / nominalSpeed). Used for OEE performance later. */
+  /** Seconds per unit at the rated top speed. The reference for OEE performance. */
   idealCycleS: number;
 }
 

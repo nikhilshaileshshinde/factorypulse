@@ -32,6 +32,8 @@ export const SPIKE_CHANCE = 1 / 300;
 const SPIKE_REJECT_RATE = 0.2;
 const SPIKE_SPEED_FACTOR = 1.4;
 const SPEED_NOISE = 0.05; // +/- 5%
+/** Rated top speed relative to nominal speed. */
+const RATED_SPEED_FACTOR = 1.05;
 export const TICK_MS = 1000;
 
 export function nextState(state: MachineState, rand: Rand): MachineState {
@@ -97,8 +99,16 @@ export function createMachines(): Machine[] {
     name,
     lineId,
     nominalSpeed,
-    idealCycleS: round1(60 / nominalSpeed),
+    idealCycleS: idealCycleFor(nominalSpeed),
   }));
+}
+
+/**
+ * The ideal cycle is the machine's best rate, a little faster than its everyday speed. If the two were equal,
+ * OEE performance would always read 100% and tell nobody anything.
+ */
+export function idealCycleFor(nominalSpeed: number): number {
+  return Math.round((60 / (nominalSpeed * RATED_SPEED_FACTOR)) * 10_000) / 10_000;
 }
 
 function round1(n: number): number {

@@ -17,6 +17,23 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # The API tests run against a real PostgreSQL, not mocks.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: fp
+          POSTGRES_PASSWORD: ci_only
+          POSTGRES_DB: factorypulse
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fp"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://fp:ci_only@localhost:5432/factorypulse_test
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

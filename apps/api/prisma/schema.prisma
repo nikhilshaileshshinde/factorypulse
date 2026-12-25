@@ -133,7 +133,7 @@ model Machine {
   name         String
   /// Units per minute at normal running speed.
   nominalSpeed Float  @map("nominal_speed")
-  /// Seconds per unit at nominal speed. Used for OEE performance.
+  /// Seconds per unit at the rated top speed. The reference for OEE performance.
   idealCycleS  Float  @map("ideal_cycle_s")
 
   line           Line            @relation(fields: [lineId], references: [id])
