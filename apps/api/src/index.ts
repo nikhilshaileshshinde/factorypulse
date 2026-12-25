@@ -1,13 +1,34 @@
-// Placeholder entry point until Fastify arrives on 13 Dec. It proves the shared simulator
-// runs unchanged on the server: same seed, same machines, same readings as in the browser.
-import { createMachines, initialTelemetry, mulberry32, tick } from "@factorypulse/shared";
+// Entry point: wires config, database, API and simulator together, and shuts them down in the right order.
+import { buildApp } from "./app.ts";
+import { loadConfig } from "./config.ts";
+import { createPrismaClient } from "./db.ts";
+import { createIngest } from "./ingest/ingest.ts";
+import { loadLatestReadings } from "./simulator/resume.ts";
+import { createSimulator } from "./simulator/runner.ts";
 
-const rand = mulberry32(42);
-const machines = createMachines();
-const start = Date.now();
-const readings = machines.map((m) => tick(m, initialTelemetry(m, start), rand));
+const config = loadConfig();
+const prisma = createPrismaClient(config.DATABASE_URL);
+const app = await buildApp({ config, prisma });
+// Registered first so it runs last: Fastify calls onClose hooks in reverse order, and the simulator
+// must finish its final write before the database connection closes.
+app.addHook("onClose", () => prisma.$disconnect());
 
-console.log(`FactoryPulse API placeholder: simulated ${readings.length} machines on the server.`);
-for (const r of readings) {
-  console.log(`  ${r.machineId}  ${r.state.padEnd(7)}  ${r.speed.toFixed(1)} u/min`);
+if (config.SIMULATOR) {
+  const machines = await prisma.machine.findMany({ orderBy: { id: "asc" } });
+  if (machines.length === 0) app.log.warn("No machines in the database. Run `npm run db:seed` first.");
+  const simulator = createSimulator({
+    machines,
+    resumeFrom: await loadLatestReadings(prisma, machines.map((m) => m.id)),
+    seed: config.SIMULATOR_SEED,
+    ingest: createIngest(prisma),
+    onError: (err) => app.log.error({ err }, "ingest failed"),
+  });
+  app.addHook("onClose", () => simulator.stop());
+  simulator.start();
 }
+
+for (const signal of ["SIGINT", "SIGTERM"] as const) {
+  process.once(signal, () => void app.close().then(() => process.exit(0)));
+}
+
+await app.listen({ host: config.HOST, port: config.PORT });

@@ -13,6 +13,7 @@
 - Live machine cards for 8 machines on 2 lines (state, speed, output, reject %, 60-second speed sparkline), filterable by line
 - Status timeline: what each machine did over the last 60 minutes
 - Seeded, deterministic machine simulator running in a Web Worker
+- REST API with OpenAPI docs; the same simulator runs on the server and writes 8 readings a second to PostgreSQL
 - Coming next: OEE per shift, anomaly alerts, roles, WebSocket push, MCP server
 
 ## Architecture
@@ -32,7 +33,9 @@ flowchart LR
 
 - React 19, TypeScript (strict), Vite, Zustand, Tailwind CSS v4
 - Node.js, npm workspaces (`apps/web`, `apps/api`, `packages/shared`)
-- PostgreSQL 17 (Docker Compose for local development), Prisma 7 (schema, migrations, seed), argon2 password hashing
+- Fastify 5 with Zod schemas shared between API and web; OpenAPI docs generated from them
+- PostgreSQL 17 (Docker Compose for local development), Prisma 7 (schema, migrations, seed)
+- argon2id password hashing from Node's built-in `crypto`
 - ESLint, Vitest, GitHub Actions
 
 ## Run locally
@@ -45,20 +48,20 @@ cp apps/api/.env.example apps/api/.env       # then set DATABASE_URL (below)
 npm run db:up                                # PostgreSQL 17 in Docker on localhost:5432
 npm run db:migrate                           # create the tables
 npm run db:seed                              # 1 plant, 2 lines, 8 machines, 3 shifts, 3 demo users
-npm run dev:web                              # http://localhost:5173
+npm run dev:api                              # http://localhost:3000, API docs at /docs
+npm run dev:web                              # http://localhost:5173 (second terminal)
 ```
 
 For the local Docker database, `DATABASE_URL` is
 `postgresql://fp:fp_local_only@localhost:5432/factorypulse` (the throwaway credentials in `compose.yaml`).
 
-Other commands: `npm run db:studio` (browse the data in Prisma Studio), `npm run db:down` (stop the database; data is kept),
-`npm run dev:api` (API placeholder until Fastify lands).
+Other commands: `npm run db:studio` (browse the data in Prisma Studio), `npm run db:down` (stop the database; data is kept).
 
 Demo logins (synthetic data, password `factorypulse-demo`):
 
 | Role | Email | Sees |
 | --- | --- | --- |
-| Admin | `admin@factorypulse.test` | All lines, manages users and machines |
+| Admin | `admin@factorypulse.test` | All lines, all actions |
 | Supervisor | `supervisor@factorypulse.test` | All lines, acknowledges alerts |
 | Operator | `operator@factorypulse.test` | Line 1 only |
 
@@ -67,8 +70,10 @@ Demo logins (synthetic data, password `factorypulse-demo`):
 ```bash
 npm run lint
 npm run typecheck
-npm test
+npm test          # the API tests need PostgreSQL: run `npm run db:up` first
 ```
+
+The API tests use a real database (`factorypulse_test`, created automatically next to the development one), never mocks.
 
 What is covered: <!-- unit, API, component, e2e -->
 

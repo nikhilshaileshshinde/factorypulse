@@ -100,6 +100,6 @@ describe("createMachines", () => {
     const machines: Machine[] = createMachines();
     expect(machines).toHaveLength(8);
     expect(new Set(machines.map((m) => m.lineId))).toEqual(new Set(["L1", "L2"]));
-    for (const m of machines) expect(m.idealCycleS).toBeCloseTo(60 / m.nominalSpeed, 1);
+    for (const m of machines) expect(m.idealCycleS).toBeCloseTo(60 / (m.nominalSpeed * 1.05), 3);
   });
 });

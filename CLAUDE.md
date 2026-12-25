@@ -13,14 +13,18 @@ npm workspaces monorepo:
   - `src/store/machines.ts`: Zustand store (`latest`, capped `history`, one `applyBatch` per tick)
   - `src/components/`: `MachineGrid` (line filter), `MachineCard` (per-machine selector + `memo`), `StatusTimeline`, `Sparkline`, `StatusBadge`
   - `src/timeline/toSegments.ts`: run-length encoding of history into state segments
-- `apps/api/`: Node API (placeholder `src/index.ts` until Fastify lands). Runs `.ts` directly with Node type stripping, so relative imports use `.ts` extensions and only erasable syntax (no `enum`, no `namespace`)
+- `apps/api/`: Fastify API. Runs `.ts` directly with Node type stripping, so relative imports use `.ts` extensions and only erasable syntax (no `enum`, no `namespace`, no parameter properties)
+  - `src/index.ts`: entry point (config, database, app, simulator); `src/app.ts`: `buildApp()` without listening, for tests; `src/config.ts`: all env vars, validated once
+  - `src/routes/`: one file per resource; `src/ingest/`: the only way telemetry is written; `src/simulator/`: 1 Hz server-side runner
+  - `src/auth/password.ts`: argon2id via `node:crypto` (no native add-on)
+  - `src/test/`: test database set-up and `createHarness()` (real app on real Postgres)
   - `prisma/schema.prisma`: data model (snake_case tables via `@@map`), `prisma/migrations/`: SQL migrations, `prisma/seed.ts`: idempotent seed (upserts)
   - `prisma.config.ts`: Prisma 7 config (schema path, seed command, `DATABASE_URL`; loads `apps/api/.env` with Node's `process.loadEnvFile`)
   - `src/db.ts`: `createPrismaClient()` with the `@prisma/adapter-pg` driver adapter
   - `src/generated/prisma/`: generated Prisma client (gitignored; regenerated on `npm install` and by `npm run db:generate -w apps/api`)
-  - `src/seed/seedData.ts`: pure seed data (machines come from the shared `createMachines()`, so IDs match the simulator)
+  - `src/seed/seedDatabase.ts`: writes the seed (used by the seed command and the tests); `src/seed/seedData.ts`: pure seed data (machines come from the shared `createMachines()`, so IDs match the simulator)
 - `apps/mcp/` (18 Dec): read-only MCP server
-- `packages/shared/` (`@factorypulse/shared`): types and the pure, seeded simulator (`types.ts`, `random.ts`, `simulator.ts`), shared by web and API. Exports TypeScript source directly (no build step)
+- `packages/shared/` (`@factorypulse/shared`): types and the pure, seeded simulator (`types.ts`, `random.ts`, `simulator.ts`) plus the Zod API schemas (`schemas.ts`), shared by web and API. Exports TypeScript source directly (no build step)
 - `compose.yaml`: local PostgreSQL 17 for development
 - `.github/workflows/ci.yml`: lint, type check, tests and build on every push to main and every PR
 
@@ -33,6 +37,7 @@ npm workspaces monorepo:
 - Test: `npm test` (watch mode: `npm run test:watch -w apps/web`; one package: `npm test -w packages/shared`)
 - Run the web app: `npm run dev:web`
 - Run the API: `npm run dev:api`
+- API tests need the local database running (`npm run db:up`); they use a separate `factorypulse_test` database
 - Local database (needs Docker): `npm run db:up` / `npm run db:down`
 - Database schema: `npm run db:migrate` (Prisma `migrate dev`; add `-- --name <change>` for a new migration), `npm run db:seed`, `npm run db:studio`. Prisma 7's `migrate dev` does not run generate or seed by itself
 - After editing `schema.prisma`: `npm run db:migrate -- --name <change>` then `npm run db:generate -w apps/api`
