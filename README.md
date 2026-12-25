@@ -14,7 +14,8 @@
 - Status timeline: what each machine did over the last 60 minutes
 - Seeded, deterministic machine simulator running in a Web Worker
 - REST API with OpenAPI docs; the same simulator runs on the server and writes 8 readings a second to PostgreSQL
-- Coming next: OEE per shift, anomaly alerts, roles, WebSocket push, MCP server
+- Login with three roles enforced in the API: 15-minute access token in memory, rotating refresh token in an httpOnly cookie
+- Coming next: OEE per shift, anomaly alerts, WebSocket push, MCP server
 
 ## Architecture
 
@@ -31,7 +32,7 @@ flowchart LR
 
 ## Tech stack
 
-- React 19, TypeScript (strict), Vite, Zustand, Tailwind CSS v4
+- React 19, TypeScript (strict), Vite, Zustand (client state), TanStack Query (server state), React Router, Tailwind CSS v4
 - Node.js, npm workspaces (`apps/web`, `apps/api`, `packages/shared`)
 - Fastify 5 with Zod schemas shared between API and web; OpenAPI docs generated from them
 - PostgreSQL 17 (Docker Compose for local development), Prisma 7 (schema, migrations, seed)
@@ -44,7 +45,7 @@ Needs Node 26 (`.nvmrc`) and Docker Desktop. Run every command from the repo roo
 
 ```bash
 npm install                                  # also generates the Prisma client
-cp apps/api/.env.example apps/api/.env       # then set DATABASE_URL (below)
+cp apps/api/.env.example apps/api/.env       # then set DATABASE_URL and JWT_SECRET (below)
 npm run db:up                                # PostgreSQL 17 in Docker on localhost:5432
 npm run db:migrate                           # create the tables
 npm run db:seed                              # 1 plant, 2 lines, 8 machines, 3 shifts, 3 demo users
@@ -53,7 +54,7 @@ npm run dev:web                              # http://localhost:5173 (second ter
 ```
 
 For the local Docker database, `DATABASE_URL` is
-`postgresql://fp:fp_local_only@localhost:5432/factorypulse` (the throwaway credentials in `compose.yaml`).
+`postgresql://fp:fp_local_only@localhost:5432/factorypulse` (the throwaway credentials in `compose.yaml`). Generate a `JWT_SECRET` with the command in `.env.example`.
 
 Other commands: `npm run db:studio` (browse the data in Prisma Studio), `npm run db:down` (stop the database; data is kept).
 

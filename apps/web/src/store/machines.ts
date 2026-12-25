@@ -11,6 +11,7 @@ export interface MachinesState {
   history: Record<string, Telemetry[]>;
   /** Apply one tick's batch (all machines) as ONE store update, so subscribers are notified once. */
   applyBatch: (readings: Telemetry[]) => void;
+  reset: () => void;
 }
 
 /**
@@ -38,4 +39,5 @@ export const useMachines = create<MachinesState>()((set) => ({
       }
       return { latest, history };
     }),
+  reset: () => set({ latest: {}, history: {} }),
 }));
