@@ -5,6 +5,7 @@ import { createPrismaClient } from "./db.ts";
 import { closeInterruptedDowntime } from "./ingest/downtime.ts";
 import { createIngest } from "./ingest/ingest.ts";
 import { LiveHub } from "./live/hub.ts";
+import { deleteExpired, scheduleRetention } from "./maintenance/retention.ts";
 import { loadLatestReadings, warmDetector } from "./simulator/resume.ts";
 import { createSimulator } from "./simulator/runner.ts";
 import { SpikeQueue } from "./simulator/spikes.ts";
@@ -33,6 +34,15 @@ if (config.SIMULATOR) {
   });
   app.addHook("onClose", () => simulator.stop());
   simulator.start();
+}
+
+const retentionHours = config.TELEMETRY_RETENTION_HOURS;
+if (retentionHours) {
+  const stopRetention = scheduleRetention(
+    async () => app.log.info(await deleteExpired(prisma, retentionHours), "deleted expired data"),
+    (err) => app.log.error({ err }, "retention failed"),
+  );
+  app.addHook("onClose", stopRetention);
 }
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {

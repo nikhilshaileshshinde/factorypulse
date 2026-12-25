@@ -4,81 +4,105 @@
 
 > Full stack production monitoring for a (synthetic) factory: live machine telemetry, OEE per shift, anomaly alerts with role-based acknowledgement, and an MCP server so Claude can answer questions about the plant.
 
-## Demo
+![Log in, watch the machines live, plant a spike, acknowledge the alert](docs/demo.gif)
 
-<!-- GIF or screenshot, live link, demo logins or sample PR link. -->
-
-## Features
-
-- Live machine cards for 8 machines on 2 lines (state, speed, output, reject %, 60-second speed sparkline), filterable by line
-- Status timeline: what each machine did over the last 60 minutes
-- Live data over a WebSocket with one room per line; the dashboard reconnects by itself and backfills what it missed
-- Seeded, deterministic machine simulator on the server, writing 8 readings a second to PostgreSQL
-- REST API with OpenAPI docs
-- Login with three roles enforced in the API: 15-minute access token in memory, rotating refresh token in an httpOnly cookie
-- OEE per shift, line and machine (availability, performance, quality), computed in SQL, with a trend chart; downtime list
-- Anomaly alerts for unusual speed and too many rejects, pushed live; supervisors acknowledge them, operators log the reason of a stop, and an audit log records who did what
-- "Plant a spike" button: make a machine misbehave and watch the alert arrive
-- MCP server with four read-only tools, so Claude can answer questions such as "Which machine had the worst OEE last night, and why?"
-
-## Architecture
-
-<!-- Mermaid diagram, then 3 to 5 design decisions with trade-offs. -->
-
-```mermaid
-flowchart LR
-  Client --> API --> Database
-```
-
-**Design decisions**
-
-1. Decision: why, and what it trades off.
-
-## Tech stack
-
-- React 19, TypeScript (strict), Vite, Zustand (client state), TanStack Query (server state), React Router, Recharts, Tailwind CSS v4
-- Node.js, npm workspaces (`apps/web`, `apps/api`, `apps/mcp`, `packages/shared`, `packages/queries`)
-- Fastify 5 with Zod schemas shared between API and web; OpenAPI docs generated from them
-- PostgreSQL 17 (Docker Compose for local development), Prisma 7 (schema, migrations, seed)
-- argon2id password hashing from Node's built-in `crypto`
-- MCP TypeScript SDK (stdio transport)
-- ESLint, Vitest, Playwright, GitHub Actions
-
-## Run locally
-
-Needs Node 26 (`.nvmrc`) and Docker Desktop. Run every command from the repo root.
-
-```bash
-npm install                                  # also generates the Prisma client
-cp apps/api/.env.example apps/api/.env       # then set DATABASE_URL and JWT_SECRET (below)
-npm run db:up                                # PostgreSQL 17 in Docker on localhost:5432
-npm run db:migrate                           # create the tables
-npm run db:seed                              # 1 plant, 2 lines, 8 machines, 3 shifts, 3 demo users
-npm run db:seed:history                      # optional: 24 hours of past telemetry for the reports
-npm run dev:api                              # http://localhost:3000, API docs at /docs
-npm run dev:web                              # http://localhost:5173 (second terminal)
-```
-
-For the local Docker database, `DATABASE_URL` is
-`postgresql://fp:fp_local_only@localhost:5432/factorypulse` (the throwaway credentials in `compose.yaml`). Generate a `JWT_SECRET` with the command in `.env.example`.
-
-Other commands: `npm run db:studio` (browse the data in Prisma Studio), `npm run db:down` (stop the database; data is kept).
-
-Demo logins (synthetic data, password `factorypulse-demo`):
+Demo logins (password `factorypulse-demo`; the login page fills them in for you):
 
 | Role | Email | Sees |
 | --- | --- | --- |
-| Admin | `admin@factorypulse.test` | All lines, all actions |
+| Admin | `admin@factorypulse.test` | All lines, all actions, audit log |
 | Supervisor | `supervisor@factorypulse.test` | All lines, acknowledges alerts |
 | Operator | `operator@factorypulse.test` | Line 1 only |
 
-## Ask Claude about the plant (MCP)
+All plant, line and machine names are made up, and all data is simulated.
+
+## Run locally
+
+Needs Node 26 (`.nvmrc`) and Docker Desktop.
 
 ```bash
-npm run mcp:setup    # creates a read-only database role and writes apps/mcp/.env
+npm install && npm run setup    # database, tables, demo users, 24 hours of history, read-only MCP role
+npm run dev                     # http://localhost:5173, API docs at http://localhost:3000/docs
 ```
 
-Then open the repo in Claude Code: it finds the server in `.mcp.json` and asks once for your approval. Try:
+## Features
+
+- Live cards for 8 machines on 2 lines, with a 60-second speed sparkline and a 60-minute status timeline
+- Live data over a WebSocket; the dashboard reconnects by itself and backfills what it missed
+- OEE per shift, line and machine (availability, performance, quality) with a trend chart, computed in SQL
+- Anomaly alerts for unusual speed and too many rejects; supervisors acknowledge them
+- "Plant a spike": make a machine misbehave and watch the alert arrive
+- Downtime list where operators log the reason of a stop, and an audit log of who did what
+- Three roles, enforced in the API
+- An MCP server with four read-only tools
+
+![OEE of a night shift](docs/oee.png)
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Browser
+    Web["React app<br/>Zustand + TanStack Query"]
+  end
+  subgraph API["Fastify API"]
+    Sim["Simulator<br/>1 reading/s per machine"] --> Ingest
+    Ingest --> Detector["Anomaly detector"]
+    Ingest --> Hub["Live hub<br/>one room per line"]
+    Detector --> Hub
+    Routes["REST routes<br/>auth, roles, Zod"]
+  end
+  Claude["Claude<br/>(MCP client)"] -- stdio --> MCP["MCP server<br/>4 read-only tools"]
+  Web -- "REST /api" --> Routes
+  Hub -- WebSocket --> Web
+  Ingest --> DB[(PostgreSQL)]
+  Detector --> DB
+  Routes --> DB
+  MCP -- "role with SELECT only" --> DB
+```
+
+| Folder | What it is |
+| --- | --- |
+| `apps/web` | React dashboard |
+| `apps/api` | Fastify API, simulator, Prisma schema and migrations |
+| `apps/mcp` | MCP server |
+| `apps/e2e` | Browser tests |
+| `packages/shared` | Types, Zod schemas and the simulator, used by web and API |
+| `packages/queries` | OEE and shift SQL, used by API and MCP server |
+
+### Data model
+
+```mermaid
+erDiagram
+  plants ||--o{ lines : has
+  lines ||--o{ machines : has
+  lines |o--o{ users : "operators belong to one"
+  machines ||--o{ telemetry : "one row a second"
+  machines ||--o{ downtime_events : stops
+  machines ||--o{ alerts : raises
+  users ||--o{ refresh_tokens : "hashed, rotating"
+  users ||--o{ audit_log : acts
+  users |o--o{ alerts : acknowledges
+```
+
+`shifts` stands alone: shift times are wall-clock times that apply to every date.
+
+### Design decisions
+
+1. **WebSocket instead of polling.** Every machine changes every second, so polling would mostly repeat itself. A client subscribes to lines, reconnects with growing delays, and fetches the gap over REST. The cost: connections are state, so several API servers would need a shared message bus.
+2. **OEE in raw SQL.** Window functions over hundreds of thousands of readings do not fit an ORM. The time range is passed as parameters so that PostgreSQL uses the `(machine_id, ts)` index ([measurements](docs/oee-query-plan.md)). The cost: SQL has to be tested against a real database, which the tests do.
+3. **Short access token in memory, rotating refresh token in a cookie.** Scripts can read neither the cookie nor a stored token. Using a refresh token twice means someone copied it, so the whole login is revoked.
+4. **One open alert per machine and kind, enforced by the database.** A partial unique index holds even if two processes write at once.
+5. **The MCP server has its own database role.** Safety does not depend on what a model asks for: the role can only `SELECT`, and only from six tables.
+6. **Reports are cached in memory.** A finished shift does not change, so it is computed once per 10 minutes. The cost: a correction of old data shows up late.
+
+### What would change for 10,000 machines
+
+That is 10,000 readings a second. A queue between ingest and database, batched `COPY` instead of inserts, telemetry partitioned by day (dropping a partition is cheaper than deleting rows), minute roll-ups for the reports, and several WebSocket servers behind Redis pub/sub.
+
+## Ask Claude about the plant (MCP)
+
+`npm run setup` has already created the database role. Open the repo in Claude Code: it finds the server in `.mcp.json` and asks once for your approval. Try:
 
 1. Which machine had the worst OEE on the last night shift, and why?
 2. How much downtime did Line 2 have in the last 24 hours, by reason?
@@ -91,35 +115,59 @@ Then open the repo in Claude Code: it finds the server in `.mcp.json` and asks o
 | `get_downtime` | Stops and minutes by reason, machine or line (at most 7 days) |
 | `list_alerts` | Alerts by status and age (at most 31 days, 100 rows) |
 
-It cannot change anything: it connects with its own database role that has `SELECT` on six tables and no access to users, tokens or the audit log. It refuses to start with a more powerful user.
+It cannot change anything, cannot see users, tokens or the audit log, and refuses to start with a more powerful database user.
 
 ## Testing
 
 ```bash
-npm run lint
-npm run typecheck
-npm test          # the API tests need PostgreSQL: run `npm run db:up` first
-npm run test:e2e  # a real browser against the built app (Edge on Windows)
+npm run lint && npm run typecheck
+npm test            # needs the database: npm run db:up
+npm run test:e2e    # a real browser against the built app (Edge on Windows)
 ```
-
-The API tests use a real database (`factorypulse_test`, created automatically next to the development one), never mocks.
-
-The end-to-end tests use a third database (`factorypulse_e2e_test`) and their own ports, so the dev servers can stay up. CI runs everything on every pull request.
 
 | Level | Tests | Covers |
 | --- | --- | --- |
 | Unit and component (Vitest, Testing Library) | 40 | Simulator, store, WebSocket client with reconnect and backfill, token refresh, OEE tiles, alert row |
-| API on real PostgreSQL (Vitest, Fastify `inject`) | 75 | Login, token rotation and reuse, roles and line scope, OEE against hand-computed numbers, live messages, anomaly detector, alerts, audit log |
-| MCP server on real PostgreSQL (Vitest, in-memory client) | 22 | The three questions above, input limits, and that the role can neither write nor read users |
-| End to end (Playwright) | 3 | A supervisor watches live data and acknowledges an alert; an operator is limited to one line; session survives a reload |
+| API on real PostgreSQL (Vitest, Fastify `inject`) | 80 | Login, token rotation and reuse, roles and line scope, OEE against hand-computed numbers, live messages, anomaly detector, alerts, audit log, retention |
+| MCP server on real PostgreSQL (Vitest) | 22 | The three questions above, input limits, and that the role can neither write nor read users |
+| End to end (Playwright) | 3 | A supervisor watches live data and acknowledges an alert; an operator is limited to one line; a session survives a reload |
+
+The tests use their own databases (names ending in `_test`), never the development one. CI runs everything on every pull request.
 
 ## Results
 
-<!-- Numbers: latency, load test, eval scores, Lighthouse. -->
+Measured with `npm run load -w apps/api` on a laptop (8 CPUs, PostgreSQL in Docker), 24 hours of telemetry (691,200 rows), API and load generator on the same computer:
+
+| What | Result |
+| --- | --- |
+| `GET /kpi/oee`, 10 requests at a time | p50 12 ms, **p95 24 ms** |
+| The same before the cache was added | p50 1,186 ms, p95 1,885 ms |
+| One uncached report | p50 274 ms |
+| WebSocket, 200 clients on both lines | 400 messages/s, p95 22 ms from reading to client |
+
+## Deployment
+
+The web app is static (Vercel), the API runs as a container (Render), the database is any PostgreSQL 17 (for example Neon).
+
+1. **Database:** create it and copy the connection string (the direct one, not a pooled one: migrations need it).
+2. **API:** in Render choose New > Blueprint and select this repository. `render.yaml` describes everything; paste the connection string when asked for `DATABASE_URL`. `JWT_SECRET` is generated.
+3. **Web:** put the API's host name into `vercel.json`, import the repository in Vercel, and set `VITE_WS_URL` to `wss://<api-host>/ws`.
+
+> **The hosted demo resets itself.** Every start of the container (`start:hosted`) deletes all telemetry, stops and alerts and generates 24 fresh hours. Never point it at a database whose data you want to keep.
+
+Telemetry takes about 100 MB a day. `TELEMETRY_RETENTION_HOURS` (48 in `render.yaml`) deletes older readings every hour, so a free 500 MB database is enough.
 
 ## Limitations and next steps
 
-- Honest list of what does not work yet and what you would do next.
+- One API process: the live hub, the cache and the simulator live in its memory.
+- On a free host the API sleeps when nobody visits. The first visit then has to wait for it to start and to generate its history.
+- Machines, lines, shifts and users come from the seed; there are no admin screens to edit them.
+- About one reject alert per machine and day is bad luck rather than a real problem. That is the price of noticing real ones within half a minute.
+- `npm audit` reports advisories in packages that the Prisma command line tool depends on. The API itself does not load them; the fix is a major upgrade of Prisma.
+
+## Tech stack
+
+React 19, TypeScript (strict), Vite, Zustand, TanStack Query, React Router, Recharts, Tailwind CSS v4 · Node.js 26, Fastify 5, Zod, OpenAPI · PostgreSQL 17, Prisma 7 · MCP TypeScript SDK · Vitest, Playwright, ESLint, GitHub Actions, Docker
 
 ## License
 

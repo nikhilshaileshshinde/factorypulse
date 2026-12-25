@@ -146,3 +146,24 @@ describe("downtime", () => {
     expect(await list()).toMatchObject([{ startTs: MORNING, endTs: MORNING + 4000 }]);
   });
 });
+
+describe("with the report cache on", () => {
+  it("answers from the cache, but never gives an operator another line's numbers", async () => {
+    const cached = await createHarness({ REPORT_CACHE: "on" });
+    try {
+      await record("M-01", { plannedS: 60, runS: 60, good: 59, rejects: 0 });
+      await record("M-05", { plannedS: 60, runS: 60, good: 59, rejects: 0 });
+      const url = `/kpi/oee?shiftId=MORNING&date=${DAY}`;
+      const machinesFor = async (role: "SUPERVISOR" | "OPERATOR") => {
+        const res = await cached.app.inject({ url, headers: await cached.as(role) });
+        return res.json().machines.map((m: { machineId: string }) => m.machineId);
+      };
+      expect(await machinesFor("SUPERVISOR")).toEqual(["M-01", "M-05"]);
+      expect(await machinesFor("OPERATOR")).toEqual(["M-01"]);
+      await cached.prisma.telemetry.deleteMany();
+      expect(await machinesFor("SUPERVISOR")).toEqual(["M-01", "M-05"]);
+    } finally {
+      await cached.close();
+    }
+  });
+});

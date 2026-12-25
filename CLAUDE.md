@@ -20,6 +20,7 @@ npm workspaces monorepo:
 - `apps/api/`: Fastify API. Runs `.ts` directly with Node type stripping, so relative imports use `.ts` extensions and only erasable syntax (no `enum`, no `namespace`, no parameter properties)
   - `src/index.ts`: entry point (config, database, app, simulator); `src/app.ts`: `buildApp()` without listening, for tests; `src/config.ts`: all env vars, validated once
   - `src/routes/`: one file per resource; `src/ingest/`: the only way telemetry is written, also derives downtime events and alerts; `src/simulator/`: 1 Hz server-side runner, `spikes.ts` (spikes planted through the API), `resume.ts` (continue after a restart)
+  - `src/maintenance/retention.ts`: hourly deletion of old telemetry and expired refresh tokens; `src/cache.ts`: in-memory cache for the OEE reports (off in tests via `REPORT_CACHE`); `scripts/load.ts`: latency and WebSocket measurements
   - `src/anomaly/detector.ts`: pure detector (rolling z-score for speed, control-chart z-score for rejects). Unusual speeds stay out of its baseline. A partial unique index allows one open alert per machine and kind; Prisma cannot express it, so it lives only in the migration SQL
   - `src/auth/`: `password.ts` (argon2id via `node:crypto`, no native add-on), `refreshTokens.ts` (rotation, reuse revokes the family), `guards.ts` (`authenticate`, `requireRole`, `lineScope`). Routes registered in the secured scope in `app.ts` need a token by default
   - `src/live/`: `hub.ts` (one room per line), `socket.ts` (`/ws`: first message is `auth`, then `subscribe`)
@@ -36,13 +37,16 @@ npm workspaces monorepo:
 - `apps/e2e/`: Playwright tests against the built web app (port 4173), the real API (3100) and the database `factorypulse_e2e_test`; `startApi.ts` prepares it. Uses the installed Edge (Chrome in CI)
 - `packages/shared/` (`@factorypulse/shared`): types and the pure, seeded simulator (`types.ts`, `random.ts`, `simulator.ts`) plus the Zod API schemas (`schemas.ts`), shared by web and API. Exports TypeScript source directly (no build step)
 - `packages/queries/` (`@factorypulse/queries`): raw SQL for OEE and shift windows as functions over a `Query` callback, so the API (Prisma) and the MCP server (read-only connection) share it. Pass time ranges as parameters or the index is not used (`docs/oee-query-plan.md`)
+- `Dockerfile`, `render.yaml` (API) and `vercel.json` (web, rewrites `/api/*` to the API): deployment. The container runs `start:hosted`, which RESETS the telemetry, stops and alerts on every start
+- `scripts/setup.ts`, `scripts/dev.ts`: the two commands for a fresh clone
 - `compose.yaml`: local PostgreSQL 17 for development
 - `.github/workflows/ci.yml`: lint, type check, tests and build on every push to main and every PR
 
 ## Commands
 
 - Node version: see `.nvmrc` (`nvm use`)
-- Install: `npm install`
+- Install: `npm install`; first time also `npm run setup` (idempotent)
+- Run API and web together: `npm run dev`
 - Lint: `npm run lint`
 - Type check: `npm run typecheck`
 - Test: `npm test` (watch mode: `npm run test:watch -w apps/web`; one package: `npm test -w packages/shared`)
