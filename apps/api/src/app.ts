@@ -19,7 +19,9 @@ import type { LiveHub } from "./live/hub.ts";
 import { liveRoutes } from "./live/socket.ts";
 import { alertRoutes } from "./routes/alerts.ts";
 import { authRoutes } from "./routes/auth.ts";
+import { downtimeRoutes } from "./routes/downtime.ts";
 import { healthRoutes } from "./routes/health.ts";
+import { kpiRoutes } from "./routes/kpi.ts";
 import { machineRoutes } from "./routes/machines.ts";
 import { telemetryRoutes } from "./routes/telemetry.ts";
 
@@ -78,6 +80,8 @@ export async function buildApp({ config, prisma, hub }: AppDeps): Promise<Fastif
     machineRoutes(secured, prisma);
     telemetryRoutes(secured, prisma);
     alertRoutes(secured, prisma);
+    kpiRoutes(secured, prisma, config);
+    downtimeRoutes(secured, prisma);
   });
 
   return app;

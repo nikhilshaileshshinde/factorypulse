@@ -16,7 +16,8 @@
 - Seeded, deterministic machine simulator on the server, writing 8 readings a second to PostgreSQL
 - REST API with OpenAPI docs
 - Login with three roles enforced in the API: 15-minute access token in memory, rotating refresh token in an httpOnly cookie
-- Coming next: OEE per shift, anomaly alerts, MCP server
+- OEE per shift, line and machine (availability, performance, quality), computed in SQL, with a trend chart; downtime list
+- Coming next: anomaly alerts, MCP server
 
 ## Architecture
 
@@ -33,8 +34,8 @@ flowchart LR
 
 ## Tech stack
 
-- React 19, TypeScript (strict), Vite, Zustand (client state), TanStack Query (server state), React Router, Tailwind CSS v4
-- Node.js, npm workspaces (`apps/web`, `apps/api`, `packages/shared`)
+- React 19, TypeScript (strict), Vite, Zustand (client state), TanStack Query (server state), React Router, Recharts, Tailwind CSS v4
+- Node.js, npm workspaces (`apps/web`, `apps/api`, `packages/shared`, `packages/queries`)
 - Fastify 5 with Zod schemas shared between API and web; OpenAPI docs generated from them
 - PostgreSQL 17 (Docker Compose for local development), Prisma 7 (schema, migrations, seed)
 - argon2id password hashing from Node's built-in `crypto`
@@ -50,6 +51,7 @@ cp apps/api/.env.example apps/api/.env       # then set DATABASE_URL and JWT_SEC
 npm run db:up                                # PostgreSQL 17 in Docker on localhost:5432
 npm run db:migrate                           # create the tables
 npm run db:seed                              # 1 plant, 2 lines, 8 machines, 3 shifts, 3 demo users
+npm run db:seed:history                      # optional: 24 hours of past telemetry for the reports
 npm run dev:api                              # http://localhost:3000, API docs at /docs
 npm run dev:web                              # http://localhost:5173 (second terminal)
 ```

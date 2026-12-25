@@ -12,12 +12,13 @@ npm workspaces monorepo:
   - `src/live/liveClient.ts`: the WebSocket client (auth, subscribe, backoff, backfill; no React); `useLiveConnection.ts` connects it to the stores
   - `src/api/client.ts`: the only HTTP code (`/api` prefix, bearer token, silent refresh on 401); `src/api/queries.ts`: TanStack Query hooks
   - `src/auth/`: in-memory session store and `RequireAuth`; `src/pages/`: one file per route
+  - `src/oee/`: tiles and trend chart; series colours are the `--series-N` variables in `index.css`, one per production line
   - `src/store/machines.ts`: Zustand store (`latest`, capped `history`, one `applyBatch` per tick, `applyBackfill` merges REST history)
   - `src/components/`: `MachineGrid` (line filter), `MachineCard` (per-machine selector + `memo`), `StatusTimeline`, `Sparkline`, `StatusBadge`
   - `src/timeline/toSegments.ts`: run-length encoding of history into state segments
 - `apps/api/`: Fastify API. Runs `.ts` directly with Node type stripping, so relative imports use `.ts` extensions and only erasable syntax (no `enum`, no `namespace`, no parameter properties)
   - `src/index.ts`: entry point (config, database, app, simulator); `src/app.ts`: `buildApp()` without listening, for tests; `src/config.ts`: all env vars, validated once
-  - `src/routes/`: one file per resource; `src/ingest/`: the only way telemetry is written; `src/simulator/`: 1 Hz server-side runner
+  - `src/routes/`: one file per resource; `src/ingest/`: the only way telemetry is written, also derives downtime events; `src/simulator/`: 1 Hz server-side runner
   - `src/auth/`: `password.ts` (argon2id via `node:crypto`, no native add-on), `refreshTokens.ts` (rotation, reuse revokes the family), `guards.ts` (`authenticate`, `requireRole`, `lineScope`). Routes registered in the secured scope in `app.ts` need a token by default
   - `src/live/`: `hub.ts` (one room per line), `socket.ts` (`/ws`: first message is `auth`, then `subscribe`)
   - `src/test/`: test database set-up and `createHarness()` (real app on real Postgres)
@@ -28,6 +29,7 @@ npm workspaces monorepo:
   - `src/seed/seedDatabase.ts`: writes the seed (used by the seed command and the tests); `src/seed/seedData.ts`: pure seed data (machines come from the shared `createMachines()`, so IDs match the simulator)
 - `apps/mcp/` (18 Dec): read-only MCP server
 - `packages/shared/` (`@factorypulse/shared`): types and the pure, seeded simulator (`types.ts`, `random.ts`, `simulator.ts`) plus the Zod API schemas (`schemas.ts`), shared by web and API. Exports TypeScript source directly (no build step)
+- `packages/queries/` (`@factorypulse/queries`): raw SQL for OEE and shift windows as functions over a `Query` callback, so the API (Prisma) and the MCP server (read-only connection) share it. Pass time ranges as parameters or the index is not used (`docs/oee-query-plan.md`)
 - `compose.yaml`: local PostgreSQL 17 for development
 - `.github/workflows/ci.yml`: lint, type check, tests and build on every push to main and every PR
 
@@ -42,7 +44,7 @@ npm workspaces monorepo:
 - Run the API: `npm run dev:api`
 - API tests need the local database running (`npm run db:up`); they use a separate `factorypulse_test` database
 - Local database (needs Docker): `npm run db:up` / `npm run db:down`
-- Database schema: `npm run db:migrate` (Prisma `migrate dev`; add `-- --name <change>` for a new migration), `npm run db:seed`, `npm run db:studio`. Prisma 7's `migrate dev` does not run generate or seed by itself
+- Database schema: `npm run db:migrate` (Prisma `migrate dev`; add `-- --name <change>` for a new migration), `npm run db:seed`, `npm run db:seed:history -- --hours 24 [--reset]` (past telemetry; `--reset` deletes the existing telemetry, stops and alerts), `npm run db:studio`. Prisma 7's `migrate dev` does not run generate or seed by itself
 - After editing `schema.prisma`: `npm run db:migrate -- --name <change>` then `npm run db:generate -w apps/api`
 - Build: `npm run build`
 
