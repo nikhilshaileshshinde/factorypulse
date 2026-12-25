@@ -1,5 +1,6 @@
 import { errorSchema, telemetrySchema } from "@factorypulse/shared";
 import { z } from "zod";
+import { lineScope } from "../auth/guards.ts";
 import { HttpError } from "../errors.ts";
 import type { PrismaClient } from "../generated/prisma/client.ts";
 import type { App } from "../types.ts";
@@ -22,11 +23,12 @@ export function telemetryRoutes(app: App, prisma: PrismaClient): void {
           from: epochMs,
           to: epochMs.optional(),
         }),
-        response: { 200: z.array(telemetrySchema), 400: errorSchema },
+        response: { 200: z.array(telemetrySchema), 400: errorSchema, 403: errorSchema },
       },
     },
     async (req) => {
-      const { machineId, lineId, from, to = Date.now() } = req.query;
+      const { machineId, from, to = Date.now() } = req.query;
+      const lineId = lineScope(req.user, req.query.lineId);
       if (to < from) throw new HttpError(400, "`to` must not be before `from`");
       if (to - from > MAX_RANGE_MS) throw new HttpError(400, "Range too large: at most one hour");
 

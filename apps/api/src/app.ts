@@ -1,4 +1,7 @@
 // Builds the Fastify app without starting it, so tests can call routes in-process with app.inject().
+import cookie from "@fastify/cookie";
+import jwt from "@fastify/jwt";
+import rateLimit from "@fastify/rate-limit";
 import swagger from "@fastify/swagger";
 import swaggerUi from "@fastify/swagger-ui";
 import Fastify, { type FastifyInstance } from "fastify";
@@ -8,8 +11,11 @@ import {
   validatorCompiler,
   type ZodTypeProvider,
 } from "fastify-type-provider-zod";
+import { authenticate } from "./auth/guards.ts";
 import type { Config } from "./config.ts";
 import type { PrismaClient } from "./generated/prisma/client.ts";
+import { alertRoutes } from "./routes/alerts.ts";
+import { authRoutes } from "./routes/auth.ts";
 import { healthRoutes } from "./routes/health.ts";
 import { machineRoutes } from "./routes/machines.ts";
 import { telemetryRoutes } from "./routes/telemetry.ts";
@@ -20,7 +26,11 @@ export interface AppDeps {
 }
 
 export async function buildApp({ config, prisma }: AppDeps): Promise<FastifyInstance> {
-  const app = Fastify({ logger: { level: config.LOG_LEVEL } });
+  const app = Fastify({
+    logger: { level: config.LOG_LEVEL },
+    // Believe X-Forwarded-For only for as many hops as there are real proxies; the rest could be forged.
+    trustProxy: (_address, hop) => hop < config.TRUST_PROXY_HOPS,
+  });
 
   // Zod does both jobs: validating requests and serialising (and therefore filtering) responses.
   app.setValidatorCompiler(validatorCompiler);
@@ -34,15 +44,34 @@ export async function buildApp({ config, prisma }: AppDeps): Promise<FastifyInst
         description: "Machines, telemetry, OEE and alerts for a synthetic factory.",
         version: "0.1.0",
       },
+      components: { securitySchemes: { bearer: { type: "http", scheme: "bearer", bearerFormat: "JWT" } } },
+      security: [{ bearer: [] }],
     },
     transform: jsonSchemaTransform,
   });
   await app.register(swaggerUi, { routePrefix: "/docs" });
 
-  const typed = app.withTypeProvider<ZodTypeProvider>();
-  healthRoutes(typed, prisma);
-  machineRoutes(typed, prisma);
-  telemetryRoutes(typed, prisma);
+  await app.register(cookie);
+  await app.register(jwt, {
+    secret: config.JWT_SECRET,
+    sign: { algorithm: "HS256", expiresIn: "15m" },
+    // Pinned, so a token cannot pick its own algorithm.
+    verify: { algorithms: ["HS256"] },
+  });
+  await app.register(rateLimit, { global: false });
+
+  const open = app.withTypeProvider<ZodTypeProvider>();
+  healthRoutes(open, prisma);
+  authRoutes(open, prisma, config);
+
+  // Everything registered in this scope needs a valid access token, so a new route is protected by default.
+  await app.register(async (scope) => {
+    scope.addHook("onRequest", authenticate);
+    const secured = scope.withTypeProvider<ZodTypeProvider>();
+    machineRoutes(secured, prisma);
+    telemetryRoutes(secured, prisma);
+    alertRoutes(secured, prisma);
+  });
 
   return app;
 }
