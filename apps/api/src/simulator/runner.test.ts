@@ -20,7 +20,7 @@ describe("createSimulator", () => {
         machines,
         resumeFrom,
         seed: 1,
-        ingest: createIngest(h.prisma),
+        ingest: createIngest({ ...h, machines }),
         onError: (e) => expect.fail(String(e)),
         now: () => (clock += 1000),
       });

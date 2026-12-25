@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createMachines } from "@factorypulse/shared";
 import { createIngest } from "../ingest/ingest.ts";
 import { createHarness, type Harness } from "../test/harness.ts";
 
@@ -10,7 +11,7 @@ const T0 = Date.UTC(2026, 0, 5, 8);
 beforeAll(async () => {
   h = await createHarness();
   headers = await h.as("ADMIN");
-  const ingest = createIngest(h.prisma);
+  const ingest = createIngest({ ...h, machines: createMachines() });
   for (let i = 0; i < 3; i++) {
     await ingest(
       ["M-01", "M-05"].map((machineId) => ({

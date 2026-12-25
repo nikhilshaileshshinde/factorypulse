@@ -3,12 +3,14 @@ import { buildApp } from "./app.ts";
 import { loadConfig } from "./config.ts";
 import { createPrismaClient } from "./db.ts";
 import { createIngest } from "./ingest/ingest.ts";
+import { LiveHub } from "./live/hub.ts";
 import { loadLatestReadings } from "./simulator/resume.ts";
 import { createSimulator } from "./simulator/runner.ts";
 
 const config = loadConfig();
 const prisma = createPrismaClient(config.DATABASE_URL);
-const app = await buildApp({ config, prisma });
+const hub = new LiveHub();
+const app = await buildApp({ config, prisma, hub });
 // Registered first so it runs last: Fastify calls onClose hooks in reverse order, and the simulator
 // must finish its final write before the database connection closes.
 app.addHook("onClose", () => prisma.$disconnect());
@@ -20,7 +22,7 @@ if (config.SIMULATOR) {
     machines,
     resumeFrom: await loadLatestReadings(prisma, machines.map((m) => m.id)),
     seed: config.SIMULATOR_SEED,
-    ingest: createIngest(prisma),
+    ingest: createIngest({ prisma, hub, machines }),
     onError: (err) => app.log.error({ err }, "ingest failed"),
   });
   app.addHook("onClose", () => simulator.stop());

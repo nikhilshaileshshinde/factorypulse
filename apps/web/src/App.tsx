@@ -1,6 +1,4 @@
-import type { Telemetry } from "@factorypulse/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useEffect } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { ApiError } from "./api/client";
 import { RequireAuth } from "./auth/RequireAuth";
@@ -28,14 +26,6 @@ useSession.subscribe((state, previous) => {
 });
 
 export default function App() {
-  useEffect(() => {
-    const worker = new Worker(new URL("./sim/simulator.worker.ts", import.meta.url), { type: "module" });
-    // getState() reads the action without subscribing, so App itself never re-renders on ticks.
-    const { applyBatch } = useMachines.getState();
-    worker.onmessage = (e: MessageEvent<Telemetry[]>) => applyBatch(e.data);
-    return () => worker.terminate();
-  }, []);
-
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>

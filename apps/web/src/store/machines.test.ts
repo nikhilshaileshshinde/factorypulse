@@ -40,6 +40,16 @@ describe("useMachines.applyBatch", () => {
     expect(notifications).toBe(1);
   });
 
+  it("merges a backfill with live readings without duplicates or disorder", () => {
+    const { applyBatch, applyBackfill } = useMachines.getState();
+    applyBatch([reading("M-01", 1000)]);
+    applyBatch([reading("M-01", 5000)]); // arrived live while the backfill was still loading
+    applyBackfill([1000, 2000, 3000, 4000, 5000].map((ts) => reading("M-01", ts)));
+    const { latest, history } = useMachines.getState();
+    expect(history["M-01"]!.map((r) => r.ts)).toEqual([1000, 2000, 3000, 4000, 5000]);
+    expect(latest["M-01"]!.ts).toBe(5000);
+  });
+
   it("caps history at one hour per machine", () => {
     const { applyBatch } = useMachines.getState();
     for (let i = 0; i < HISTORY_LIMIT + 10; i++) applyBatch([reading("M-01", i * 1000)]);

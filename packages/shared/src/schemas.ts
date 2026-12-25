@@ -73,3 +73,25 @@ export const alertSchema = z.object({
   ackedAt: z.number().int().nullable(),
 });
 export type Alert = z.infer<typeof alertSchema>;
+
+// ---------- Live messages over the WebSocket ----------
+
+/** What the browser may send. The first message must be `auth`. */
+export const clientMessageSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("auth"), token: z.string().max(4096) }),
+  z.object({ type: z.literal("subscribe"), lineId: z.string().max(64) }),
+]);
+export type ClientMessage = z.infer<typeof clientMessageSchema>;
+
+export const serverMessageSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("ready") }),
+  z.object({ type: z.literal("subscribed"), lineId: z.string() }),
+  z.object({ type: z.literal("telemetry"), lineId: z.string(), readings: z.array(telemetrySchema) }),
+  /** A new alert, or one that was just acknowledged. */
+  z.object({ type: z.literal("alert"), lineId: z.string(), alert: alertSchema }),
+  z.object({ type: z.literal("error"), message: z.string() }),
+]);
+export type ServerMessage = z.infer<typeof serverMessageSchema>;
+
+/** Close code for "your token is missing, wrong or expired": get a new one, then reconnect. */
+export const WS_UNAUTHORIZED = 4401;

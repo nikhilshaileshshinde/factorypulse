@@ -9,16 +9,17 @@ FactoryPulse: full stack production monitoring for a synthetic factory. Machines
 npm workspaces monorepo:
 
 - `apps/web/`: React + TypeScript + Vite dashboard
-  - `src/sim/simulator.worker.ts`: Web Worker that runs the shared simulator off the main thread
+  - `src/live/liveClient.ts`: the WebSocket client (auth, subscribe, backoff, backfill; no React); `useLiveConnection.ts` connects it to the stores
   - `src/api/client.ts`: the only HTTP code (`/api` prefix, bearer token, silent refresh on 401); `src/api/queries.ts`: TanStack Query hooks
   - `src/auth/`: in-memory session store and `RequireAuth`; `src/pages/`: one file per route
-  - `src/store/machines.ts`: Zustand store (`latest`, capped `history`, one `applyBatch` per tick)
+  - `src/store/machines.ts`: Zustand store (`latest`, capped `history`, one `applyBatch` per tick, `applyBackfill` merges REST history)
   - `src/components/`: `MachineGrid` (line filter), `MachineCard` (per-machine selector + `memo`), `StatusTimeline`, `Sparkline`, `StatusBadge`
   - `src/timeline/toSegments.ts`: run-length encoding of history into state segments
 - `apps/api/`: Fastify API. Runs `.ts` directly with Node type stripping, so relative imports use `.ts` extensions and only erasable syntax (no `enum`, no `namespace`, no parameter properties)
   - `src/index.ts`: entry point (config, database, app, simulator); `src/app.ts`: `buildApp()` without listening, for tests; `src/config.ts`: all env vars, validated once
   - `src/routes/`: one file per resource; `src/ingest/`: the only way telemetry is written; `src/simulator/`: 1 Hz server-side runner
   - `src/auth/`: `password.ts` (argon2id via `node:crypto`, no native add-on), `refreshTokens.ts` (rotation, reuse revokes the family), `guards.ts` (`authenticate`, `requireRole`, `lineScope`). Routes registered in the secured scope in `app.ts` need a token by default
+  - `src/live/`: `hub.ts` (one room per line), `socket.ts` (`/ws`: first message is `auth`, then `subscribe`)
   - `src/test/`: test database set-up and `createHarness()` (real app on real Postgres)
   - `prisma/schema.prisma`: data model (snake_case tables via `@@map`), `prisma/migrations/`: SQL migrations, `prisma/seed.ts`: idempotent seed (upserts)
   - `prisma.config.ts`: Prisma 7 config (schema path, seed command, `DATABASE_URL`; loads `apps/api/.env` with Node's `process.loadEnvFile`)
