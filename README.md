@@ -91,7 +91,7 @@ erDiagram
 
 1. **WebSocket instead of polling.** Every machine changes every second, so polling would mostly repeat itself. A client subscribes to lines, reconnects with growing delays, and fetches the gap over REST. The cost: connections are state, so several API servers would need a shared message bus.
 2. **OEE in raw SQL.** Window functions over hundreds of thousands of readings do not fit an ORM. The time range is passed as parameters so that PostgreSQL uses the `(machine_id, ts)` index ([measurements](docs/oee-query-plan.md)). The cost: SQL has to be tested against a real database, which the tests do.
-3. **Short access token in memory, rotating refresh token in a cookie.** Scripts can read neither the cookie nor a stored token. Using a refresh token twice means someone copied it, so the whole login is revoked.
+3. **Short access token in memory, rotating refresh token in a cookie.** Scripts can read neither the cookie nor a stored token. Using a refresh token twice means someone copied it, so the whole login is revoked. The first 10 seconds are an exception, because a page reload can lose the answer with the new token.
 4. **One open alert per machine and kind, enforced by the database.** A partial unique index holds even if two processes write at once.
 5. **The MCP server has its own database role.** Safety does not depend on what a model asks for: the role can only `SELECT`, and only from six tables.
 6. **Reports are cached in memory.** A finished shift does not change, so it is computed once per 10 minutes. The cost: a correction of old data shows up late.
@@ -127,8 +127,8 @@ npm run test:e2e    # a real browser against the built app (Edge on Windows)
 
 | Level | Tests | Covers |
 | --- | --- | --- |
-| Unit and component (Vitest, Testing Library) | 40 | Simulator, store, WebSocket client with reconnect and backfill, token refresh, OEE tiles, alert row |
-| API on real PostgreSQL (Vitest, Fastify `inject`) | 80 | Login, token rotation and reuse, roles and line scope, OEE against hand-computed numbers, live messages, anomaly detector, alerts, audit log, retention |
+| Unit and component (Vitest, Testing Library) | 42 | Simulator, store, WebSocket client with reconnect and backfill, token refresh, OEE tiles, alert row |
+| API on real PostgreSQL (Vitest, Fastify `inject`) | 88 | Login, token rotation and reuse, roles and line scope, OEE against hand-computed numbers, live messages, anomaly detector, alerts, audit log, retention |
 | MCP server on real PostgreSQL (Vitest) | 22 | The three questions above, input limits, and that the role can neither write nor read users |
 | End to end (Playwright) | 3 | A supervisor watches live data and acknowledges an alert; an operator is limited to one line; a session survives a reload |
 
@@ -152,10 +152,13 @@ The web app is static (Vercel), the API runs as a container (Render), the databa
 1. **Database:** create it and copy the connection string (the direct one, not a pooled one: migrations need it).
 2. **API:** in Render choose New > Blueprint and select this repository. `render.yaml` describes everything; paste the connection string when asked for `DATABASE_URL`. `JWT_SECRET` is generated.
 3. **Web:** put the API's host name into `vercel.json`, import the repository in Vercel, and set `VITE_WS_URL` to `wss://<api-host>/ws`.
+4. **Check the login limit:** log in from two networks and compare `remoteAddress` in Render's log. If it is the same, visitors share the limit of 30 logins a minute (`LOGIN_RATE_LIMIT` in `render.yaml`).
 
 > **The hosted demo resets itself.** Every start of the container (`start:hosted`) deletes all telemetry, stops and alerts and generates 24 fresh hours. Never point it at a database whose data you want to keep.
 
-Telemetry takes about 100 MB a day. `TELEMETRY_RETENTION_HOURS` (48 in `render.yaml`) deletes older readings every hour, so a free 500 MB database is enough.
+During a deploy, the old and the new API can run side by side. Only one of them may simulate: the new one asks the old one to stop and waits for it (`apps/api/src/simulator/writer.ts`). The old one keeps answering, but its live data pauses until the new one is ready. If the new one fails to start, restart the service.
+
+Telemetry takes about 100 MB a day. `TELEMETRY_RETENTION_HOURS` (48 in `render.yaml`) deletes older readings every hour, and audit entries after 30 days, so a free 500 MB database is enough for normal use.
 
 ## Limitations and next steps
 

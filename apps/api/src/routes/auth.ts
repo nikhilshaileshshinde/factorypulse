@@ -9,6 +9,8 @@ import type { PrismaClient, User } from "../generated/prisma/client.ts";
 import type { App } from "../types.ts";
 
 const COOKIE = "fp_refresh";
+/** Every refresh stores a row, so without a limit a script could fill the database. */
+const REFRESHES_PER_MINUTE = 30;
 
 export function authRoutes(app: App, prisma: PrismaClient, config: Config): void {
   const cookieOptions = {
@@ -50,10 +52,11 @@ export function authRoutes(app: App, prisma: PrismaClient, config: Config): void
   app.post(
     "/auth/refresh",
     {
+      config: { rateLimit: { max: REFRESHES_PER_MINUTE, timeWindow: "1 minute" } },
       schema: {
         tags: ["auth"],
         summary: "Swap the refresh cookie for a new one and a new access token",
-        response: { 200: sessionSchema, 401: errorSchema },
+        response: { 200: sessionSchema, 401: errorSchema, 429: errorSchema },
       },
     },
     async (req, reply) => {
