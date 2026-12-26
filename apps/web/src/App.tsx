@@ -24,9 +24,10 @@ const queryClient = new QueryClient({
   },
 });
 
-// The next person to log in on this browser must not see the previous user's data.
+// The next person to log in on this browser must not see the previous user's data. The user can also change without
+// a logout: tabs share the refresh cookie, so a login in another tab arrives here with the next refresh.
 useSession.subscribe((state, previous) => {
-  if (state.status === "signedOut" && previous.status === "signedIn") {
+  if (previous.user && state.user?.id !== previous.user.id) {
     queryClient.clear();
     useMachines.getState().reset();
   }

@@ -58,19 +58,37 @@ describe("refresh token rotation", () => {
     expect(cookieOf(res).value).not.toBe(first);
   });
 
+  /** Moves every replacement 11 seconds into the past, beyond the time in which a repeat is accepted. */
+  const letGraceTimePass = () => h.prisma.$executeRaw`UPDATE refresh_tokens SET revoked_at = revoked_at - interval '11 seconds'`;
+
   it("revokes the whole family when an already used token comes back", async () => {
     const stolen = cookieOf(await login(demoEmail("ADMIN"), DEMO_PASSWORD)).value;
     const current = cookieOf(await post("/auth/refresh", stolen)).value;
+    await letGraceTimePass();
     expect((await post("/auth/refresh", stolen)).statusCode).toBe(401);
     expect((await post("/auth/refresh", current)).statusCode).toBe(401);
   });
 
-  it("lets only one of two simultaneous refreshes win, then revokes the family", async () => {
+  it("accepts a token again right after its replacement, because the answer may have been lost", async () => {
     const token = cookieOf(await login(demoEmail("ADMIN"), DEMO_PASSWORD)).value;
     const results = await Promise.all([post("/auth/refresh", token), post("/auth/refresh", token)]);
-    expect(results.map((r) => r.statusCode).sort()).toEqual([200, 401]);
-    const winner = results.find((r) => r.statusCode === 200)!;
-    expect((await post("/auth/refresh", cookieOf(winner).value)).statusCode).toBe(401);
+    expect(results.map((r) => r.statusCode)).toEqual([200, 200]);
+    for (const r of results) expect((await post("/auth/refresh", cookieOf(r).value)).statusCode).toBe(200);
+  });
+
+  it("never accepts a replaced token after a logout, not even right away", async () => {
+    const replaced = cookieOf(await login(demoEmail("ADMIN"), DEMO_PASSWORD)).value;
+    const current = cookieOf(await post("/auth/refresh", replaced)).value;
+    await post("/auth/logout", current);
+    expect((await post("/auth/refresh", replaced)).statusCode).toBe(401);
+  });
+
+  it("limits refreshes per minute", async () => {
+    const strict = await createHarness();
+    const statuses = [];
+    for (let i = 0; i < 31; i++) statuses.push((await strict.app.inject({ method: "POST", url: "/auth/refresh" })).statusCode);
+    expect(statuses.slice(-2)).toEqual([401, 429]);
+    await strict.close();
   });
 
   it("refuses an expired token and a missing one", async () => {

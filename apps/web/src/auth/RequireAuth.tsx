@@ -6,6 +6,7 @@ import { useSession } from "./session";
 /** Wraps every page except login. On a fresh page load it first tries to restore the session from the cookie. */
 export function RequireAuth() {
   const status = useSession((s) => s.status);
+  const userId = useSession((s) => s.user?.id);
   const location = useLocation();
 
   useEffect(() => {
@@ -24,5 +25,6 @@ export function RequireAuth() {
 
   if (status === "loading") return <p className="p-8 text-zinc-500">Connecting…</p>;
   if (status === "signedOut") return <Navigate to="/login" replace state={{ from: location.pathname }} />;
-  return <Outlet />;
+  // The key rebuilds the pages for another user, so nothing on screen and no live connection is left over.
+  return <Outlet key={userId} />;
 }

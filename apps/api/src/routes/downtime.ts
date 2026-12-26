@@ -7,6 +7,8 @@ import type { App } from "../types.ts";
 
 const MAX_RANGE_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_ROWS = 500;
+/** Every change stores an audit row, so without a limit a script could fill the database. */
+const REASONS_PER_MINUTE = 10;
 
 const epochMs = z.coerce.number().int().nonnegative().describe("Epoch milliseconds");
 
@@ -45,12 +47,14 @@ export function downtimeRoutes(app: App, prisma: PrismaClient): void {
   app.post(
     "/downtime/:id/reason",
     {
+      // Counted per user, not per address: behind a proxy many visitors share one address.
+      config: { rateLimit: { max: REASONS_PER_MINUTE, timeWindow: "1 minute", keyGenerator: (req) => req.user.sub } },
       schema: {
         tags: ["downtime"],
         summary: "Log why a machine stopped (all roles, operators on their own line)",
         params: z.object({ id: z.uuid() }),
         body: downtimeReasonSchema,
-        response: { 200: downtimeSchema, 403: errorSchema, 404: errorSchema },
+        response: { 200: downtimeSchema, 403: errorSchema, 404: errorSchema, 429: errorSchema },
       },
     },
     async (req) => {
@@ -59,6 +63,7 @@ export function downtimeRoutes(app: App, prisma: PrismaClient): void {
       const event = await prisma.downtimeEvent.findUnique({ where: { id }, include: { machine: true } });
       if (!event) throw new HttpError(404, "No such downtime event");
       lineScope(req.user, event.machine.lineId);
+      if (event.reason === reason) return toDto(event); // nothing changed, so nothing to audit
       const [updated] = await prisma.$transaction([
         prisma.downtimeEvent.update({ where: { id }, data: { reason } }),
         prisma.auditLog.create({

@@ -9,6 +9,7 @@ import { deleteExpired, scheduleRetention } from "./maintenance/retention.ts";
 import { loadLatestReadings, warmDetector } from "./simulator/resume.ts";
 import { createSimulator } from "./simulator/runner.ts";
 import { SpikeQueue } from "./simulator/spikes.ts";
+import { becomeOnlyWriter } from "./simulator/writer.ts";
 
 const config = loadConfig();
 const prisma = createPrismaClient(config.DATABASE_URL);
@@ -20,6 +21,19 @@ const app = await buildApp({ config, prisma, hub, spikes });
 app.addHook("onClose", () => prisma.$disconnect());
 
 if (config.SIMULATOR) {
+  let takenOver = false;
+  let stopSimulator = async () => {};
+  // Before anything is read: the previous instance may still be writing until this resolves.
+  const writer = await becomeOnlyWriter({
+    connectionString: config.DATABASE_URL,
+    async stopWriting() {
+      app.log.warn("A newer instance took over. This one stops simulating.");
+      takenOver = true; // in case the simulator below has not started yet
+      await stopSimulator();
+    },
+    onError: (err) => app.log.error({ err }, "writer role"),
+  });
+  app.addHook("onClose", () => writer.release());
   const machines = await prisma.machine.findMany({ orderBy: { id: "asc" } });
   if (machines.length === 0) app.log.warn("No machines in the database. Run `npm run db:seed` first.");
   await closeInterruptedDowntime(prisma);
@@ -32,8 +46,9 @@ if (config.SIMULATOR) {
     spikes,
     onError: (err) => app.log.error({ err }, "ingest failed"),
   });
-  app.addHook("onClose", () => simulator.stop());
-  simulator.start();
+  stopSimulator = () => simulator.stop();
+  app.addHook("onClose", stopSimulator);
+  if (!takenOver) simulator.start();
 }
 
 const retentionHours = config.TELEMETRY_RETENTION_HOURS;

@@ -25,8 +25,12 @@ describe("deleteExpired", () => {
         { userId, familyId, tokenHash: "valid", expiresAt: hoursAgo(-1) },
       ],
     });
+    await h.prisma.auditLog.createMany({
+      data: [31, 29].map((days) => ({ userId, action: "TEST", entity: "test", entityId: `${days}`, ts: hoursAgo(days * 24) })),
+    });
 
-    expect(await deleteExpired(h.prisma, 48, now)).toEqual({ readings: 2, refreshTokens: 1 });
+    expect(await deleteExpired(h.prisma, 48, now)).toEqual({ readings: 2, refreshTokens: 1, auditEntries: 1 });
+    expect(await h.prisma.auditLog.findMany()).toMatchObject([{ entityId: "29" }]);
     expect((await h.prisma.telemetry.findMany()).every((r) => r.ts > hoursAgo(48))).toBe(true);
     expect(await h.prisma.refreshToken.findMany()).toMatchObject([{ tokenHash: "valid" }]);
     expect(await h.prisma.downtimeEvent.count()).toBe(1);

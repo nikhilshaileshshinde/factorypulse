@@ -90,4 +90,30 @@ describe("POST /downtime/:id/reason", () => {
     expect((await log((await stop("M-05")).id, "MECHANICAL")).statusCode).toBe(403);
     expect((await log((await stop("M-01")).id, "GREMLINS")).statusCode).toBe(400);
   });
+
+  it("does not log the same reason twice", async () => {
+    const { id } = await stop("M-01");
+    await log(id, "MECHANICAL");
+    expect((await log(id, "MECHANICAL")).json()).toMatchObject({ id, reason: "MECHANICAL" });
+    expect(await h.prisma.auditLog.count()).toBe(1);
+  });
+
+  it("limits how often one user can write, without blocking the others", async () => {
+    const { id } = await stop("M-01");
+    const write = async (headers: { authorization: string }) =>
+      (await h.app.inject({ method: "POST", url: `/downtime/${id}/reason`, headers, payload: { reason: "OTHER" } })).statusCode;
+    const statuses = [];
+    for (let i = 0; i < 11; i++) statuses.push(await write(supervisor));
+    expect(statuses.slice(-2)).toEqual([200, 429]);
+    expect(await write(await h.as("ADMIN"))).toBe(200);
+  });
+});
+
+it("keeps the live data flowing when a stop it is tracking was deleted", async () => {
+  const machines = createMachines().filter((m) => m.id === "M-01");
+  const ingest = createIngest({ prisma: h.prisma, hub: h.hub, machines });
+  const reading = { machineId: "M-01", speed: 0, goodCount: 1, rejectCount: 0 };
+  await ingest([{ ...reading, ts: Date.now(), state: "DOWN" }]);
+  await h.prisma.downtimeEvent.deleteMany(); // what the reset of the hosted demo does
+  await expect(ingest([{ ...reading, ts: Date.now() + 1000, state: "RUNNING" }])).resolves.toBeUndefined();
 });

@@ -5,6 +5,7 @@ import { createMachines, initialTelemetry, mulberry32, tick, TICK_MS, type Telem
 import pg from "pg";
 import { createDetector } from "../src/anomaly/detector.ts";
 import { loadConfig } from "../src/config.ts";
+import { claimWriterRole } from "../src/simulator/writer.ts";
 
 const { values } = parseArgs({
   options: { hours: { type: "string", default: "24" }, reset: { type: "boolean", default: false }, "if-empty": { type: "boolean", default: false } },
@@ -15,6 +16,8 @@ if (!(hours > 0 && hours <= 72)) throw new Error("--hours must be between 1 and 
 const db = new pg.Client({ connectionString: loadConfig().DATABASE_URL });
 await db.connect();
 try {
+  // An API that is still running must stop first, or its counters would mix with the new history.
+  if (values.reset) await claimWriterRole(db);
   await db.query("BEGIN");
   if (values.reset) await db.query("TRUNCATE telemetry, downtime_events, alerts RESTART IDENTITY");
   const { rowCount } = await db.query("SELECT 1 FROM telemetry LIMIT 1");

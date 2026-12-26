@@ -3,8 +3,9 @@
 import type { PrismaClient } from "../generated/prisma/client.ts";
 
 const HOUR_MS = 60 * 60 * 1000;
+const AUDIT_RETENTION_MS = 30 * 24 * HOUR_MS;
 
-/** Stops, alerts and the audit log stay: they are small, and they are the history people ask about. */
+/** Stops and alerts stay: they are small, and they are the history people ask about. The audit log keeps 30 days. */
 export async function deleteExpired(prisma: PrismaClient, retentionHours: number, now = new Date()) {
   const cutoff = new Date(now.getTime() - retentionHours * HOUR_MS);
   const machines = await prisma.machine.findMany({ select: { id: true } });
@@ -14,7 +15,10 @@ export async function deleteExpired(prisma: PrismaClient, retentionHours: number
     readings += (await prisma.telemetry.deleteMany({ where: { machineId: id, ts: { lt: cutoff } } })).count;
   }
   const { count: refreshTokens } = await prisma.refreshToken.deleteMany({ where: { expiresAt: { lt: now } } });
-  return { readings, refreshTokens };
+  const { count: auditEntries } = await prisma.auditLog.deleteMany({
+    where: { ts: { lt: new Date(now.getTime() - AUDIT_RETENTION_MS) } },
+  });
+  return { readings, refreshTokens, auditEntries };
 }
 
 /** Runs now and then every hour. Returns a function that stops it. */

@@ -14,7 +14,8 @@ export function createDowntimeTracker(prisma: PrismaClient): DowntimeTracker {
         const { id } = await prisma.downtimeEvent.create({ data: { machineId, startTs: new Date(ts) } });
         openEvents.set(machineId, id);
       } else if (state !== "DOWN" && eventId) {
-        await prisma.downtimeEvent.update({ where: { id: eventId }, data: { endTs: new Date(ts) } });
+        // updateMany, because a missing row is no error for it: the reset of the hosted demo deletes open stops.
+        await prisma.downtimeEvent.updateMany({ where: { id: eventId }, data: { endTs: new Date(ts) } });
         openEvents.delete(machineId);
       }
     }
